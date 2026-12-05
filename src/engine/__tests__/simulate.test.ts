@@ -148,3 +148,58 @@ describe('runScenario — smoke & invariants', () => {
     expect(r1.nwBuy[r1.nwBuy.length - 1]).toBeLessThan(r2.nwBuy[r2.nwBuy.length - 1]);
   });
 });
+
+describe('equity_invest_mode — where the down payment sits while renting', () => {
+  /** Rent branch with no monthly cash flows, so only returns move the portfolio. */
+  const isolated = () => {
+    const s = defaultState();
+    s.values.rent_cold = 0;
+    s.values.nebenkosten_monthly = 0;
+    s.values.rent_upfront_costs = 0;
+    // buy branch costless & fully equity-funded → no freed-cash difference
+    s.values.equity = 5_000_000;
+    for (const k of ['grunderwerbsteuer_rate', 'notary_rate', 'grundbuch_rate', 'makler_rate', 'renovation_budget', 'grundsteuer_annual', 'building_insurance_annual', 'hausgeld_annual', 'maintenance_rate', 'energy_upkeep']) {
+      s.values[k] = 0;
+      if (s.on[k] !== undefined) s.on[k] = false;
+    }
+    return s;
+  };
+
+  it('mode 0 (default) grows the rent portfolio exactly at the capital blend', () => {
+    const s = isolated();
+    const rDefault = runScenario(s);
+    s.values.equity_invest_mode = 0;
+    const r0 = runScenario(s);
+    expect(rDefault.rentPortfolio[rDefault.rentPortfolio.length - 1])
+      .toBeCloseTo(r0.rentPortfolio[r0.rentPortfolio.length - 1], 6);
+  });
+
+  it('mode 1 (100 % stocks) beats the mixed default when stocks outperform', () => {
+    const s = isolated();
+    const r0 = runScenario(s);
+    s.values.equity_invest_mode = 1;
+    const r1 = runScenario(s);
+    expect(r1.rentPortfolio[r1.rentPortfolio.length - 1])
+      .toBeGreaterThan(r0.rentPortfolio[r0.rentPortfolio.length - 1]);
+  });
+
+  it('mode 3 (cash, 0 %) yields less than bonds and than the mixed default', () => {
+    const s = isolated();
+    const r0 = runScenario(s);
+    s.values.equity_invest_mode = 2;
+    const r2 = runScenario(s);
+    s.values.equity_invest_mode = 3;
+    const r3 = runScenario(s);
+    const last = (r: ReturnType<typeof runScenario>) => r.rentPortfolio[r.rentPortfolio.length - 1];
+    expect(last(r3)).toBeLessThan(last(r2));
+    expect(last(r3)).toBeLessThan(last(r0));
+  });
+
+  it('does not affect the buying branch (equity goes into the property)', () => {
+    const s = isolated();
+    const r0 = runScenario(s);
+    s.values.equity_invest_mode = 1;
+    const r1 = runScenario(s);
+    expect(r1.nwBuy[r1.nwBuy.length - 1]).toBeCloseTo(r0.nwBuy[r0.nwBuy.length - 1], 6);
+  });
+});

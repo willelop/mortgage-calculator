@@ -223,6 +223,10 @@ const DE_LABELS: Record<string, { label?: string; help?: string }> = {
     label: 'Volatilität — Anleihen (σ)',
     help: 'Jährliche Standardabweichung für die Monte-Carlo-Simulation.',
   },
+  equity_invest_mode: {
+    label: 'Anlage des Eigenkapitals (mietend)',
+    help: 'Wenn du statt zu kaufen mietest, bleibt dein Eigenkapital (Kaufbeitrag) angelegt. Lege fest, wo es liegt: gemischt wie dein aktuelles Depot (Standard), vollständig in Aktien, vollständig in Tagesgeld/Anleihen oder als Kasse ohne Rendite. Betrifft nur den Miet-Zweig — beim Kaufen fließt das Eigenkapital in die Immobilie.',
+  },
   freed_cash_invested: {
     label: 'Gesparte Differenz mietend anlegen',
     help: 'Ist Mieten günstiger als Kaufen, wird die Differenz im Portfolio angelegt. Ist der Schalter aus, verzerrt das Ergebnis stark — es erscheint eine Warnung.',
@@ -280,6 +284,10 @@ const DE_LABELS: Record<string, { label?: string; help?: string }> = {
 const SELECT_OPTION_DE: Record<string, string> = {
   'tilgung_mode:0': 'Anfangstilgung (% p. a.)',
   'tilgung_mode:1': 'Monatsrate (€/Monat)',
+  'equity_invest_mode:0': 'Wie das Depot (gemischt)',
+  'equity_invest_mode:1': '100 % Aktien / ETF',
+  'equity_invest_mode:2': '100 % Tagesgeld / Anleihen',
+  'equity_invest_mode:3': 'Kasse (0 % Rendite)',
   'tilgung_shape:0': 'Annuität (konstante Rate)',
   'tilgung_shape:1': 'Linear (konstante Tilgung)',
   'tilgung_shape:2': 'Tilgungsfreijahre',

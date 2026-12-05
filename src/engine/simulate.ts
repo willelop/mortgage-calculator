@@ -181,6 +181,13 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
   const totalCapital = capStocks + capBonds;
   const wStocks = totalCapital > 0 ? capStocks / totalCapital : 1;
 
+  // Where does the down payment sit while renting (equity_invest_mode)? The
+  // equity is part of the capital pool; the chosen fraction of the pool earns
+  // its own return, the rest keeps the capital blend. Mode 0 (same mix) is
+  // exactly the previous behavior.
+  const eqMode = Math.round(v('equity_invest_mode') ?? 0);
+  const eqFrac = totalCapital > 0 ? Math.min(Math.max(equity, 0), totalCapital) / totalCapital : 0;
+
   const muStocks = v('expected_return_stocks') / 100;
   const muBonds = v('expected_return_bonds') / 100;
   const sigmaStocks = v('vol_stocks') / 100;
@@ -198,7 +205,7 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
   const freedCash = sw('freed_cash_invested');
 
   // per-year scratch context shared with the month loop below
-  const yctx = { rentCostM: 0, recurringM: 0, rBlendM: 0, kaution: kaution0 };
+  const yctx = { rentCostM: 0, recurringM: 0, rBlendM: 0, rRentM: 0, kaution: kaution0 };
 
   /** Deposit or withdraw from a portfolio so the investor's pocket changes by d. */
   const flow = (p: Portfolio, d: number): void => {
@@ -276,6 +283,9 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
       const rStocksM = Math.pow(1 + annualStockRet, 1 / 12) - 1;
       const rBondsM = Math.pow(1 + annualBondRet, 1 / 12) - 1;
       const rBlendM = wStocks * rStocksM + (1 - wStocks) * rBondsM;
+      // rent-branch blend: the down-payment share earns its chosen return
+      const rEqM = eqMode === 1 ? rStocksM : eqMode === 2 ? rBondsM : eqMode === 3 ? 0 : rBlendM;
+      const rRentM = eqFrac * rEqM + (1 - eqFrac) * rBlendM;
 
       const rentColdY = num(state, 'rent_cold') * rentIdx;
       const nebenkostenY = num(state, 'nebenkosten_monthly') * costIdx;
@@ -315,6 +325,7 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
       yctx.rentCostM = rentColdY + nebenkostenY;
       yctx.recurringM = recurringMonthly;
       yctx.rBlendM = rBlendM;
+      yctx.rRentM = rRentM;
       yctx.kaution = kaution;
 
       // year-start portfolio values — the Vorabpauschale base for this year,
@@ -324,7 +335,7 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
       // run 12 months
       for (let mm = m; mm < m + 12 && mm < months; mm++) {
         growMonth(buyPortfolio, yctx.rBlendM);
-        growMonth(rentPortfolio, yctx.rBlendM);
+        growMonth(rentPortfolio, yctx.rRentM);
 
         const ownCostM = mortgage.payment[mm] + yctx.recurringM;
         const rentCostM = yctx.rentCostM;
