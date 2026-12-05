@@ -123,6 +123,13 @@ strings (`grep -c "de ?" <file>` = 0 for ternary-strings; the `lang === 'de'`
 
 ### 1d. Shared param-row primitives
 
+(Done 2026-11: `src/ui/ParamRow.tsx` — `ParamLabelBits` (icon+label+HelpTip
+fragment, callers keep their contractual wrappers), `ParamRow` (the
+.param-box/.param-main shell with an optional `below` sub-block) and
+`unitOf`. ValueBox, McRow and the Options-menu item rebuilt on them; markup
+identical to before (fragments), contractual classes untouched. Suite
+112/112 + e2e green.)
+
 `ValueBox` (ParamForm), `McRow` (ParamForm) and the Options-menu item all
 hand-roll the same row anatomy: icon + label + HelpTip + (value | toggle).
 When item 2c below changes the row layout, it must change it once.

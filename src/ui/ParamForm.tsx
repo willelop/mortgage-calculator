@@ -5,7 +5,7 @@ import {
   iconOf, Group, ParamDef, ParamState, McSpec, Dist, groupLabel, labelOf, helpOf, selectOptionLabel,
 } from '../engine/params';
 import { useLang } from '../i18n';
-import { HelpTip } from './HelpTip';
+import { ParamLabelBits, ParamRow, unitOf } from './ParamRow';
 
 /** Headline inputs that also get a slider (roadmap 4b): value input stays the
  *  source of truth; the slider mirrors and drives it (linked both ways). */
@@ -206,15 +206,15 @@ function ValueBox({
   const help = helpOf(def, lang);
   const cls = ['param-box', !isOn ? 'off' : ''].join(' ');
   return (
-    <div className={cls}>
-      <div className="param-main">
-        <div className="param-label">
-          <span className="icon" aria-hidden>{iconOf(def.key)}</span>
-          <span className="text">{label}</span>
-          {help && <HelpTip text={help} />}
-        </div>
-        <div className="param-input">
-          {def.kind === 'select' ? (
+    <ParamRow
+      className={cls}
+      below={null}
+    >
+      <div className="param-label">
+        <ParamLabelBits def={def} lang={lang} />
+      </div>
+      <div className="param-input">
+        {def.kind === 'select' ? (
             <select
               value={state.values[def.key]}
               onChange={(e) => set(def.key, { value: parseFloat(e.target.value) })}
@@ -253,8 +253,7 @@ function ValueBox({
             </>
           )}
         </div>
-      </div>
-    </div>
+    </ParamRow>
   );
 }
 
@@ -262,30 +261,13 @@ function ValueBox({
 function McRow({ def, state, set }: { def: ParamDef; state: ParamState; set: Setter }): JSX.Element {
   const lang = useLang();
   const label = labelOf(def, lang);
-  const help = helpOf(def, lang);
   const spec = state.mc[def.key];
   const mcOn = spec?.enabled ?? false;
   const cls = ['param-box', mcOn ? 'mc-on' : ''].join(' ');
   return (
-    <div className={cls}>
-      <div className="param-main">
-        <div className="param-label">
-          <input
-            type="checkbox"
-            className="toggle"
-            checked={mcOn}
-            onChange={(e) => spec && set(def.key, { mc: { ...spec, enabled: e.target.checked } })}
-            aria-label={lang === 'de' ? `${label} in die Monte-Carlo-Simulation aufnehmen` : `Enroll ${label} in Monte Carlo`}
-          />
-          <span className="icon" aria-hidden>{iconOf(def.key)}</span>
-          <span className="text">{label}</span>
-          {help && <HelpTip text={help} />}
-        </div>
-        <div className="param-input">
-          <span className="unit">nominal: {state.values[def.key]} {unitOf(def.kind, lang)}</span>
-        </div>
-      </div>
-      {mcOn && spec && (
+    <ParamRow
+      className={cls}
+      below={mcOn && spec && (
         <div className="param-mc">
           <select
             value={spec.dist}
@@ -316,23 +298,26 @@ function McRow({ def, state, set }: { def: ParamDef; state: ParamState; set: Set
           </label>
         </div>
       )}
-    </div>
+    >
+      <div className="param-label">
+        <ParamLabelBits
+          def={def}
+          lang={lang}
+          leading={
+            <input
+              type="checkbox"
+              className="toggle"
+              checked={mcOn}
+              onChange={(e) => spec && set(def.key, { mc: { ...spec, enabled: e.target.checked } })}
+              aria-label={lang === 'de' ? `${label} in die Monte-Carlo-Simulation aufnehmen` : `Enroll ${label} in Monte Carlo`}
+            />
+          }
+        />
+      </div>
+      <div className="param-input">
+        <span className="unit">nominal: {state.values[def.key]} {unitOf(def.kind, lang)}</span>
+      </div>
+    </ParamRow>
   );
 }
 
-function unitOf(kind: string, lang: 'de' | 'en'): string {
-  switch (kind) {
-    case 'eur':
-      return '€';
-    case 'mrate':
-      return lang === 'de' ? '€/Mon.' : '€/mo';
-    case 'pct':
-      return '% p. a.';
-    case 'count':
-      return lang === 'de' ? 'J.' : 'yrs';
-    case 'ratio':
-      return 'ρ';
-    default:
-      return '';
-  }
-}

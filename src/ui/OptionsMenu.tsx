@@ -2,10 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Popover, Checkbox, Button } from '@mantine/core';
 import {
   PARAM_DEFS, MAIN_GROUPS, GROUP_ICONS, defVisible, paramIsOn, setParamOn,
-  iconOf, ParamDef, ParamState, groupLabel, labelOf, helpOf,
+  ParamDef, ParamState, groupLabel, labelOf,
 } from '../engine/params';
 import { useLang } from '../i18n';
-import { HelpTip } from './HelpTip';
+import { ParamLabelBits } from './ParamRow';
 
 interface Props {
   state: ParamState;
@@ -91,9 +91,7 @@ export function OptionsMenu({ state, onChange }: Props): JSX.Element {
                               : lang === 'de' ? `${labelOf(d, lang)} aktivieren` : `Enable ${labelOf(d, lang)}`
                           }
                         />
-                        <span className="icon" aria-hidden>{iconOf(d.key)}</span>
-                        <span className="text">{labelOf(d, lang)}</span>
-                        {helpOf(d, lang) && <HelpTip text={helpOf(d, lang)} />}
+                        <ParamLabelBits def={d} lang={lang} />
                         <span className="unit">{isEnabled(d) ? (lang === 'de' ? 'ein' : 'on') : (lang === 'de' ? 'aus' : 'off')}</span>
                       </label>
                     ))}
