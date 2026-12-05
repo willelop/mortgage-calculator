@@ -151,6 +151,9 @@ export default function App(): JSX.Element {
   const [sens, setSens] = useState<SensitivityResult | null>(null);
   const [mcRuns, setMcRuns] = useState(1000);
   const [seed, setSeed] = useState(42);
+  // one run flow (roadmap 2e): ± Randomness toggle decides whether ▶ Run also
+  // executes the Monte Carlo (deterministic always runs as its base case)
+  const [mcOn, setMcOn] = useState(false);
   const [running, setRunning] = useState<'nominal' | 'mc' | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [preset, setPreset] = useState('');
@@ -364,6 +367,10 @@ export default function App(): JSX.Element {
     getWorker().postMessage({ type: 'run', id, state, runs: mcRuns, seed });
   }, [state, mcRuns, seed, getWorker]);
 
+  // the single ▶ Run action (roadmap 2e): deterministic always, MC on top when
+  // the ± Randomness toggle is on (both paths recompute nominal + sensitivity)
+  const run = useCallback(() => (mcOn ? runMc() : runNominal()), [mcOn, runMc, runNominal]);
+
   const cancelMc = useCallback(() => {
     workerRef.current?.terminate();
     workerRef.current = null;
@@ -527,8 +534,9 @@ export default function App(): JSX.Element {
         seed={seed}
         mcProgress={mcProgress}
         enrolledCount={enrolledCount}
-        onRunNominal={runNominal}
-        onRunMc={runMc}
+        mcOn={mcOn}
+        onMcToggle={setMcOn}
+        onRun={run}
         onCancelMc={cancelMc}
         onMcRunsChange={setMcRuns}
         onSeedChange={setSeed}

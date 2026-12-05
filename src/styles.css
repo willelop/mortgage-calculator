@@ -409,6 +409,10 @@ html[data-theme='dark'] .param-box:has(.mc-toggle input:checked) .mc-toggle { co
 }
 .mc-details-body { padding-top: 8px; }
 
+/* one-run flow (roadmap 2e): spacing between Run, the MC switch and Advanced */
+.mc-run-switch { margin-left: 4px; white-space: nowrap; }
+.mc-run-switch .mantine-Switch-label { font-size: 0.8rem; }
+
 .param-mc {
   display: flex;
   align-items: center;

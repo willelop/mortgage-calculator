@@ -17,8 +17,8 @@ test('app loads, runs, and produces results without console errors', async ({ pa
   // Header (EN default), visible without scrolling
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Buy vs. Rent');
 
-  // The deterministic "Run" button inside the runs bar (first run group)
-  const runGroup = page.locator('.run-group', { hasText: 'Deterministic scenario' });
+  // The "Run" button inside the runs bar (one run flow, roadmap 2e)
+  const runGroup = page.locator('.runs-bar');
   const runButton = runGroup.getByRole('button', { name: /Run/ });
   await expect(runButton).toBeEnabled();
 

@@ -272,7 +272,7 @@ e2e green.
 enrolled count in the details summary updates; tests + e2e green; the
 "nominal value comes from its group tab" hint text is obsolete — remove it.
 
-### 2e. One run flow (RunsBar simplification)
+### 2e. One run flow (RunsBar simplification) — **Done 2026-12: single ▶ Run + ± Randomness switch (`mcOn` in App), Advanced drawer keeps runs/seed, RunsBar unit tests added**
 
 **Steps:**
 
