@@ -14,7 +14,7 @@
  *  - 'ratio' : correlation coefficient in [-1, 1]
  */
 
-import { groupLabelDe } from './params-de';
+import { groupLabelDe, formGroupLabelDe } from './params-de';
 
 export { labelOf, helpOf, selectOptionLabel } from './params-de';
 
@@ -104,6 +104,18 @@ export const GROUP_ICONS: Record<Group, string> = {
   appreciation: '🏡',
   correlations: '🎲',
 };
+
+/** Form tabs (roadmap 2c): one tab = one or more engine groups, params in
+ *  registry order. Single source of tab structure — the tabbed form derives
+ *  its tabs from this; the Options menu keeps the finer GROUP_ORDER split. */
+export type FormTab = 'property' | 'financing' | 'renting' | 'investing';
+
+export const FORM_GROUPS: { key: FormTab; icon: string; label: string; groups: Group[] }[] = [
+  { key: 'property', icon: '🏠', label: 'Property & costs', groups: ['global', 'purchase', 'appreciation'] },
+  { key: 'financing', icon: '🏦', label: 'Financing', groups: ['mortgage'] },
+  { key: 'renting', icon: '🔑', label: 'Renting', groups: ['rent'] },
+  { key: 'investing', icon: '📈', label: 'Investing', groups: ['invest'] },
+];
 
 export const PARAM_DEFS: ParamDef[] = [
   // ---------- Global ----------
@@ -344,6 +356,13 @@ export function switchOn(state: ParamState, key: string): boolean {
 export function groupLabel(g: Group, lang: 'de' | 'en'): string {
   const de = groupLabelDe(g);
   return lang === 'de' && de ? de : GROUP_LABELS[g];
+}
+
+/** Localized label of a consolidated form tab (roadmap 2c). */
+export function formGroupLabel(key: FormTab, lang: 'de' | 'en'): string {
+  const def = FORM_GROUPS.find((f) => f.key === key);
+  const de = formGroupLabelDe(key);
+  return lang === 'de' && de ? de : def?.label ?? key;
 }
 
 /** Whether a param's input row is visible (visibleWhen is evaluated against raw values). */

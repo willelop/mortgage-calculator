@@ -77,8 +77,9 @@ describe('language toggle', () => {
       </MantineProvider>,
     );
     fireEvent.click(screen.getByTestId('show-all-inputs')); // fresh sessions open the essentials card (roadmap 2b)
-    fireEvent.click(screen.getByRole('tab', { name: /Kaufnebenkosten/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Immobilie & Kosten/ })); // consolidated tab (roadmap 2c)
     expect(screen.getAllByText('Kaufpreis').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Kaufnebenkosten/).length).toBeGreaterThan(0);
     setLang('en');
   });
 

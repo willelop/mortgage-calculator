@@ -220,7 +220,7 @@ reveals the current tabs; editing a value in the card updates results
 identically to the full form (unit test reuses `paramform.test.tsx`
 patterns against EssentialsForm); autosave round-trip unaffected.
 
-### 2c. Tab consolidation: 8 → 4 (after 1a, 2b exist)
+### 2c. Tab consolidation: 8 → 4 (after 1a, 2b exist) — **Done 2026-12: `FORM_GROUPS` in `params.ts` (4 tabs + MC until 2d), per-tab count badge dropped, coverage unit test added**
 
 **Steps:**
 

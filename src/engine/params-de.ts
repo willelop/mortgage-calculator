@@ -293,6 +293,18 @@ export function groupLabelDe(g: string): string | undefined {
   return GROUP_LABELS_DE[g];
 }
 
+/** German labels for the consolidated form tabs (roadmap 2c). */
+const FORM_GROUP_LABELS_DE: Record<string, string> = {
+  property: 'Immobilie & Kosten',
+  financing: 'Finanzierung',
+  renting: 'Mieten',
+  investing: 'Kapitalanlage',
+};
+
+export function formGroupLabelDe(k: string): string | undefined {
+  return FORM_GROUP_LABELS_DE[k];
+}
+
 /** Localized label (German when available, English otherwise). */
 export function labelOf(d: { key?: string; label: string; labelDe?: string }, lang: 'de' | 'en'): string {
   if (lang !== 'de') return d.label;

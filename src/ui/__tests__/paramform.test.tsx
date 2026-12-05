@@ -10,7 +10,7 @@ import { cleanup, fireEvent, getByTestId, render, screen, within } from '@testin
 import { MantineProvider } from '@mantine/core';
 import { ParamForm } from '../ParamForm';
 import { OptionsMenu } from '../OptionsMenu';
-import { defaultState, ParamState } from '../../engine/params';
+import { defaultState, PARAM_DEFS, defVisible, ParamState } from '../../engine/params';
 
 afterEach(cleanup);
 
@@ -41,25 +41,46 @@ function Harness({ initial, onState }: { initial: ParamState; onState?: (s: Para
 }
 
 describe('tabbed ParamForm', () => {
-  it('has one tab per group plus Monte Carlo, Global active by default', () => {
+  it('has one tab per FORM_GROUPS entry plus Monte Carlo, first tab active by default', () => {
     const { container } = render(<MantineProvider><ParamForm state={defaultState()} onChange={() => {}} /></MantineProvider>);
     const tabs = screen.getAllByRole('tab');
-    expect(tabs.length).toBe(7);
-    expect((tabs[0].textContent ?? '').includes('Global')).toBe(true);
+    expect(tabs.length).toBe(5);
+    expect((tabs[0].textContent ?? '').includes('Property & costs')).toBe(true);
     expect(tabs[0].getAttribute('aria-selected')).toBe('true');
     expect((tabs[tabs.length - 1].textContent ?? '').includes('Monte Carlo')).toBe(true);
     // all panels stay mounted; inactive ones are hidden
-    expect(container.querySelectorAll('[role="tabpanel"]').length).toBe(7);
+    expect(container.querySelectorAll('[role="tabpanel"]').length).toBe(5);
+  });
+
+  it('the union of tab params covers all non-correlation, non-switch params', () => {
+    render(<MantineProvider><ParamForm state={defaultState()} onChange={() => {}} /></MantineProvider>);
+    // visit every consolidated tab, then all their text must cover the registry
+    const tabName: Record<string, RegExp> = {
+      property: /Property & costs/,
+      financing: /Financing/,
+      renting: /Renting/,
+      investing: /Investing/,
+    };
+    for (const s of Object.keys(tabName)) {
+      fireEvent.click(screen.getByRole('tab', { name: tabName[s] }));
+    }
+    const panels = document.body.querySelectorAll('[role="tabpanel"]');
+    const text = Array.from(panels).map((p) => p.textContent ?? '').join(' ');
+    for (const d of PARAM_DEFS) {
+      if (d.group === 'correlations' || d.kind === 'switch') continue;
+      if (!defVisible(d, defaultState().values)) continue;
+      expect(text.includes(d.label)).toBe(true); // reachable from some tab
+    }
   });
 
   it('edits survive switching tabs (panels stay mounted, hidden ones inactive)', () => {
     render(<MantineProvider><ParamForm state={defaultState()} onChange={() => {}} /></MantineProvider>);
-    // Global tab is active: change the time horizon 25 → 30
+    // Property & costs tab is active: change the time horizon 25 → 30
     fireEvent.change(screen.getByDisplayValue('25'), { target: { value: '30' } });
     // switch away and back
-    fireEvent.click(screen.getByRole('tab', { name: /Purchase/ }));
-    expect((visibleTabPanel(document.body).textContent ?? '').includes('Property price')).toBe(true);
-    fireEvent.click(screen.getByRole('tab', { name: /Global/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Financing/ }));
+    expect((visibleTabPanel(document.body).textContent ?? '').includes('Fixed interest rate')).toBe(true);
+    fireEvent.click(screen.getByRole('tab', { name: /Property & costs/ }));
     expect(screen.getByDisplayValue('30')).toBeTruthy();
   });
 

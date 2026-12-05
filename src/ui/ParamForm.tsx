@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Tabs } from '@mantine/core';
 import {
-  PARAM_DEFS, MAIN_GROUPS, GROUP_ICONS, defVisible, paramIsOn,
-  Group, ParamDef, ParamState, McSpec, Dist, groupLabel, labelOf,
+  PARAM_DEFS, MAIN_GROUPS, FORM_GROUPS, defVisible, paramIsOn,
+  Group, FormTab, ParamDef, ParamState, McSpec, Dist, formGroupLabel, labelOf,
 } from '../engine/params';
 import { useLang } from '../i18n';
 import { ParamLabelBits, ParamRow, unitOf } from './ParamRow';
@@ -27,9 +27,10 @@ const DIST_LABELS_DE: Record<Dist, string> = {
   triangular: 'Dreieck',
 };
 
-/** label of the Monte-Carlo section, kept out of Group for tab typing */
-type Section = Group | 'mc';
-const SECTIONS: Section[] = [...MAIN_GROUPS, 'mc'];
+/** A tab is a consolidated FORM_GROUPS entry; the Monte-Carlo section is
+ *  appended until roadmap 2d moves enrollment inline. */
+type Section = FormTab | 'mc';
+const SECTIONS: Section[] = [...FORM_GROUPS.map((f) => f.key), 'mc'];
 
 export function ParamForm({ state, onChange }: Props): JSX.Element {
   const lang = useLang();
@@ -45,24 +46,25 @@ export function ParamForm({ state, onChange }: Props): JSX.Element {
 
   const set: Setter = makeSetter(state, onChange);
 
-  const [tab, setTab] = useState<Section>(MAIN_GROUPS[0]);
+  const [tab, setTab] = useState<Section>(SECTIONS[0]);
 
   const visible = (d: ParamDef) => defVisible(d, state.values);
   const isOn = (d: ParamDef) => paramIsOn(state, d);
 
   const groupDefs = (g: Group) =>
     PARAM_DEFS.filter((d) => d.group === g && d.kind !== 'switch' && visible(d));
+  const tabDefs = (s: Section): ParamDef[] =>
+    s === 'mc'
+      ? []
+      : (FORM_GROUPS.find((f) => f.key === s)?.groups ?? []).flatMap((g) => groupDefs(g));
   const mcDefs = () =>
     MAIN_GROUPS.flatMap((g) =>
       PARAM_DEFS.filter((d) => d.group === g && d.mcable && visible(d)),
     );
   const enrolled = () => mcDefs().filter((d) => state.mc[d.key]?.enabled ?? false).length;
 
-  const countOf = (s: Section) =>
-    s === 'mc' ? enrolled() : groupDefs(s).length;
-
-  /** Tab titles: the MC section is not a Group, so title it here. */
-  const tabTitle = (s: Section) => (s === 'mc' ? 'Monte Carlo' : groupLabel(s, lang));
+  /** Tab titles: the MC section is not a FormTab, so title it here. */
+  const tabTitle = (s: Section) => (s === 'mc' ? 'Monte Carlo' : formGroupLabel(s, lang));
 
   const sectionBody = (s: Section): JSX.Element =>
     s === 'mc' ? (
@@ -81,7 +83,7 @@ export function ParamForm({ state, onChange }: Props): JSX.Element {
       </>
     ) : (
       <>
-        {groupDefs(s).map((d) => (
+        {tabDefs(s).map((d) => (
           <ValueBox key={d.key} def={d} state={state} set={set} isOn={isOn(d)} compact={compact} />
         ))}
       </>
@@ -92,16 +94,15 @@ export function ParamForm({ state, onChange }: Props): JSX.Element {
       <Tabs
         className="param-tabs"
         value={tab}
-        onChange={(v) => setTab((v ?? MAIN_GROUPS[0]) as Section)}
+        onChange={(v) => setTab((v ?? SECTIONS[0]) as Section)}
         keepMounted
       >
         <Tabs.List
           aria-label={lang === 'de' ? 'Parameterbereiche' : 'Parameter sections'}
         >
           {SECTIONS.map((s) => (
-            <Tabs.Tab key={s} value={s} leftSection={s === 'mc' ? '🎲' : GROUP_ICONS[s] ?? undefined}>
+            <Tabs.Tab key={s} value={s} leftSection={s === 'mc' ? '🎲' : FORM_GROUPS.find((f) => f.key === s)?.icon}>
               {tabTitle(s)}
-              <span className="count">({countOf(s)})</span>
             </Tabs.Tab>
           ))}
         </Tabs.List>
