@@ -148,6 +148,11 @@ smoke + paramform tests unchanged and green; e2e green.
 
 ### 1e. CSV export helpers (small)
 
+(Done 2026-11: `toCsv(headers, rows)` extracted into `src/ui/csv.ts` as the
+pure serializer (BOM + CRLF + `;` + quote-escaping); `downloadCsv` keeps only
+the download plumbing and uses it. 4 unit tests pin the format incl. an
+amortization-shaped row. Suite 116/116.)
+
 `exportAmortCsv` and `exportAllCsv` in `Results.tsx` duplicate the
 header/row/toFixed pattern. Extract `rowsToCsv(headers: string[],
 rows: (string|number)[][])` into `src/ui/csv.ts` and keep the two export
