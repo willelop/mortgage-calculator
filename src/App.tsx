@@ -7,6 +7,7 @@ import { ltvSurchargePct } from './engine/mortgage';
 import { runMonteCarlo, McResult } from './engine/monte-carlo';
 import { sensitivityAnalysis, SensitivityResult } from './engine/sensitivity';
 import { ParamForm } from './ui/ParamForm';
+import { EssentialsForm } from './ui/EssentialsForm';
 import { PrintOnePager } from './ui/PrintOnePager';
 import { Results } from './ui/Results';
 import { Toolbar } from './ui/Toolbar';
@@ -34,6 +35,7 @@ const STR = {
     loadedToast: (name: string) => `Szenario „${name}“ geladen.`,
     clearedToast: 'Gespeicherte Szenarien gelöscht.',
     resetToast: 'Auf Standardwerte zurückgesetzt.',
+    showEssentialsOnly: 'Nur die Grundwerte zeigen',
     h1: 'Mieten oder Kaufen — Immobilienrechner',
     germany: 'Deutschland',
     subtitle: 'Deterministische + Monte-Carlo-Analyse. Alle Daten bleiben in deinem Browser.',
@@ -81,6 +83,7 @@ const STR = {
     loadedToast: (name: string) => `Loaded "${name}".`,
     clearedToast: 'Saved scenarios cleared.',
     resetToast: 'Reset to defaults.',
+    showEssentialsOnly: 'Show essentials only',
     h1: 'Buy vs. Rent — Mortgage Calculator',
     germany: 'Germany',
     subtitle: 'Deterministic + Monte-Carlo analysis. All data stays in your browser.',
@@ -155,6 +158,19 @@ export default function App(): JSX.Element {
   const [mcProgress, setMcProgress] = useState<number | null>(null);
   // main toggle: inputs or results. Both columns stay mounted; inactive is hidden.
   const [mainTab, setMainTab] = useState<'inputs' | 'results'>('inputs');
+  // roadmap 2b: essentials card vs full tabbed form. Fresh session (no share
+  // link, no autosave) starts with the card; returning users keep their choice.
+  const [formView, setFormView] = useState<'essentials' | 'full'>(() => {
+    try {
+      const stored = window.localStorage.getItem('buyvsrent.formView');
+      if (stored === 'essentials' || stored === 'full') return stored;
+    } catch { /* localStorage unavailable — fall through */ }
+    const fresh = !fromLocation() && !loadAutosave();
+    return fresh ? 'essentials' : 'full';
+  });
+  useEffect(() => {
+    try { window.localStorage.setItem('buyvsrent.formView', formView); } catch { /* ignore */ }
+  }, [formView]);
   // scenario comparison (roadmap 4c): name of a saved scenario shown side by side
   const [compareName, setCompareName] = useState<string | null>(null);
 
@@ -535,7 +551,23 @@ export default function App(): JSX.Element {
       <main className={`grid ${mainTab === 'inputs' ? 'inputs-only' : 'results-only'}${compareName && compareResult ? ' compare-mode' : ''}`}>
         {nominal && <PrintOnePager nominal={nominal} sens={sens} inflationPct={num(state, 'inflation')} />}
         <div className="col-params" hidden={mainTab !== 'inputs'}>
-          <ParamForm state={state} onChange={setState} />
+          <EssentialsForm
+            state={state}
+            onChange={setState}
+            hidden={formView !== 'essentials'}
+            onShowAll={() => setFormView('full')}
+          />
+          <div hidden={formView !== 'full'} data-testid="full-form">
+            <Button
+              variant="subtle"
+              size="xs"
+              onClick={() => setFormView('essentials')}
+              data-testid="show-essentials"
+            >
+              ← {t.showEssentialsOnly}
+            </Button>
+            <ParamForm state={state} onChange={setState} />
+          </div>
         </div>
         <div className="col-results" hidden={mainTab !== 'results'}>
           <Results nominal={nominal} mc={mc} sens={sens} inflationPct={num(state, 'inflation')} />

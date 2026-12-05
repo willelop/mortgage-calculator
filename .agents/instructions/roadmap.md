@@ -193,7 +193,7 @@ per sub-item; note deviations in the commit body):
 **Done when:** `PARAM_DEFS.filter(d => d.tier === 'essential').length === 9`
 (unit test); no behavior change anywhere else; full gate green.
 
-### 2b. "Your situation" essentials card
+### 2b. "Your situation" essentials card — **Done 2026-12: `EssentialsForm.tsx` + shared `ValueBox.tsx` primitives, `buyvsrent.formView` persistence, fresh-session default = essentials card**
 
 **Steps:**
 

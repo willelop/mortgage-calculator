@@ -306,6 +306,12 @@ select:focus, input[type='number']:focus {
 .mc-inputs label { color: var(--muted); font-size: 0.8rem; display: flex; gap: 4px; align-items: center; }
 .mc-inputs input { width: 100px; text-align: right; }
 
+/* --- essentials card (roadmap 2b) ------------------------------------------------------------ */
+
+.essentials h2 { margin: 0 0 4px; font-size: 1.05rem; }
+.essentials-hint { margin: 0 0 12px; font-size: 0.85rem; }
+.essentials .essentials-show-all { margin-top: 12px; }
+
 /* --- parameter boxes ------------------------------------------------------------------------ */
 
 .param-grid {

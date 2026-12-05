@@ -76,6 +76,7 @@ describe('language toggle', () => {
         <App />
       </MantineProvider>,
     );
+    fireEvent.click(screen.getByTestId('show-all-inputs')); // fresh sessions open the essentials card (roadmap 2b)
     fireEvent.click(screen.getByRole('tab', { name: /Kaufnebenkosten/ }));
     expect(screen.getAllByText('Kaufpreis').length).toBeGreaterThan(0);
     setLang('en');

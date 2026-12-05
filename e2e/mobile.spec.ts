@@ -14,6 +14,8 @@ test.describe('mobile layout', () => {
 
   test('parameter tabs are a single swipeable line', async ({ page }) => {
     await page.goto('/');
+    // fresh sessions open the essentials card (roadmap 2b); open the full form
+    await page.getByTestId('show-all-inputs').click();
     const list = page.locator('.param-tabs .mantine-Tabs-list');
     await expect(list).toBeVisible();
     const metrics = await page.evaluate(() => {
