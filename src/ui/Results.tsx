@@ -22,8 +22,174 @@ const COLORS = {
   rent: '#c05621',
 };
 
+/** All user-facing strings of this file, keyed by language. Entries that
+ *  interpolate runtime values are small functions taking those values. */
+const STR = {
+  de: {
+    realNote: (p: string) => `real (heutige €, ${p} p. a.)`,
+    nominalNote: 'nominal',
+    netWorthTitle: 'Nominales Szenario — Nettovermögen',
+    realToggleTitle: 'Alle Beträge durch die Inflation seit heute teilen',
+    showRealTerms: 'in realen Preisen zeigen (heutige €)',
+    statBuyTotal: (n: string) => `Immobilie + Anlagen (Kaufen, ${n})`,
+    statRentTotal: (n: string) => `Portfolio + Kaution (Mieten, ${n})`,
+    statDiff: (n: string) => `Differenz (Kaufen − Mieten, ${n})`,
+    breakEvenYear: 'Break-even-Jahr (Kaufen ≥ Mieten)',
+    totalInterest: 'Gesamte Zinslast des Darlehens',
+    restschuldAtFixation: (y: number) => `Restschuld nach Zinsbindung (Jahr ${y})`,
+    impliedTilgung: 'Implizite Anfangstilgung (aus der Rate)',
+    anfangstilgung: 'Anfangstilgung',
+    perMonth: '/Mon.',
+    transactionCosts: 'Kaufnebenkosten',
+    effectiveRate: 'Effektiver Sollzins (inkl. Disagio)',
+    effectiveRateVs: (n: string) => ` statt ${n} nominal`,
+    chartNetWorthLabel: 'Liniendiagramm: Nettovermögen Kaufen vs. Mieten',
+    chartNetWorthDesc: (h: number, d: string) => `Vergleich der Nettovermögen über ${h} Jahre; Enddifferenz ${d}.`,
+    buy: 'Kaufen',
+    rent: 'Mieten',
+    netWorthYTitle: (s: string) => `Nettovermögen (€${s})`,
+    netWorthYTitleReal: ', heutige Kaufkraft',
+    year: (y: number) => `Jahr ${y}`,
+    notInHorizon: 'nicht im Horizont',
+    cumCostTitle: 'Kumulierte Kosten des Wohnens',
+    cumCostLabel: 'Liniendiagramm: kumulierte Kosten des Wohnens',
+    cumCostDesc: 'Kumulierte Ausgaben für Kaufen und Mieten über die Jahre — die Kurven laufen auseinander, je höher die laufenden Kosten sind.',
+    buyAllCosts: 'Kaufen (alle Kosten)',
+    rentAllCosts: 'Mieten (alle Kosten)',
+    cumCostYTitle: 'Kumulierte Kosten (€)',
+    sensTitle: 'Sensitivität — was das Kaufen−-Mieten-Ergebnis am meisten bewegt',
+    sensDesc: 'Einzeln nacheinander: jeder Parameter an sein niedriges / hohes Ende gesetzt (MC-Bereich, falls enrolliert, sonst ± 10 %), alles andere nominal. Baseline-Differenz: ',
+    sensLabel: 'Balkendiagramm: Sensitivität',
+    sensAriaDesc: 'Balken zeigen, wie stark sich das Kaufen−Mieten-Ergebnis ändert, wenn jeder Parameter zwischen Minimum und Maximum variiert.',
+    lowEnd: 'am unteren Ende',
+    highEnd: 'am oberen Ende',
+    sensXTitle: 'Endvermögensdifferenz, Kaufen − Mieten (€)',
+    mcTitle: (runs: string) => `Monte Carlo — ${runs} simulierte Zukünfte`,
+    mcBuyRicher: 'Immobilie: Kaufen endet reicher',
+    mcOvertakes: 'Kaufen überholt Mieten im Horizont',
+    mcMedianBreakEven: 'Medianes Break-even-Jahr',
+    mcMedianDelta: 'Medianes Endvermögens-Delta (Kaufen − Mieten)',
+    mcPctlDelta: '10.–90. Perzentil des Endvermögens-Deltas',
+    mcHistTitle: 'Endvermögensdifferenz (Kaufen − Mieten)',
+    mcHistLabel: 'Histogramm: Endvermögensdifferenz',
+    mcHistDesc: 'Verteilung der simulierten Enddifferenzen; Balken rechts von null bedeuten Kaufen gewinnt.',
+    mcHistXTitle: 'Differenz am Horizont (€)',
+    runs: 'Läufe',
+    fanLabel: 'Bänderdiagramm: Monte-Carlo-Nettovermögen',
+    fanDesc: '10–90- und 25–75-Perzentilbänder für Kaufen und Mieten über die Jahre.',
+    buyBand10: 'kaufen 10–90',
+    buyBand25: 'kaufen 25–75',
+    buyBandMedian: 'kaufen median',
+    rentBand10: 'mieten 10–90',
+    rentBand25: 'mieten 25–75',
+    rentBandMedian: 'mieten median',
+    buyMedian: 'Kaufen (Median)',
+    rentMedian: 'Mieten (Median)',
+    amortCsvHeader: ['Jahr', 'Jahreszahlung EUR', 'Monatsrate EUR', 'Zins EUR', 'Tilgung EUR', 'Sondertilgung EUR', 'Restschuld Jahresende EUR'],
+    allCsvHeader: ['Jahr', 'Nettovermögen Kaufen EUR', 'Nettovermögen Mieten EUR', 'Immobilienwert EUR', 'Darlehensrest EUR', 'Kumulierte Kosten Kaufen EUR', 'Kumulierte Kosten Mieten EUR'],
+    amortTitle: 'Tilgungsplan — Zins vs. Tilgung',
+    csvAmortBtn: '⬇ CSV: Tilgungsplan',
+    csvAllBtn: '⬇ CSV: alle Jahresdaten',
+    amortDesc: 'Jahreszahlung in Euro, aufgeteilt nach Zinsen vs. Tilgung (reguläre Annuitätentilgung und Sondertilgung). Die Gesamthöhe der Balken ist die jeweilige Jahreszahlung: bei der Annuität konstant, bei linearer Tilgung oder nach Tilgungsfreijahren sinkt sie — der Rückgang ist direkt in Euro sichtbar.',
+    amortLabel: 'Balkendiagramm: Tilgungsplan',
+    amortAriaDesc: 'Jährliche Zahlung in Euro, aufgeteilt in Zins- und Tilgungsanteil — die Gesamthöhe der Balken zeigt, ob die Zahlung konstant bleibt (Annuität) oder sinkt (lineare Tilgung).',
+    interest: 'Zins',
+    amortizationAnnuity: 'Tilgung (Annuität)',
+    amortYTitle: 'Jahreszahlung (€/Jahr)',
+    amortSummary: (n: number) => `📅 Monatsraten & Jahrestabelle zeigen (${n} Zeilen)`,
+    colYear: 'Jahr',
+    colMonthlyRate: 'Monatsrate',
+    colMonthlyRateTitle: 'Monatsrate ≈ Jahreszahlung / 12',
+    colPayment: 'Zahlung',
+    colInterest: 'Zins',
+    colAmortization: 'Tilgung',
+    colBalance: 'Restschuld (Jahresende)',
+  },
+  en: {
+    realNote: (p: string) => `real terms (today's €, ${p} p.a.)`,
+    nominalNote: 'nominal terms',
+    netWorthTitle: 'Nominal scenario — net worth',
+    realToggleTitle: 'Divide all amounts by inflation since today',
+    showRealTerms: "show in real terms (today's €)",
+    statBuyTotal: (n: string) => `Property + investments (buy, ${n})`,
+    statRentTotal: (n: string) => `Portfolio + kaution (rent, ${n})`,
+    statDiff: (n: string) => `Difference (buy − rent, ${n})`,
+    breakEvenYear: 'Break-even year (buy ≥ rent)',
+    totalInterest: 'Total mortgage interest',
+    restschuldAtFixation: (y: number) => `Restschuld after fixed period (year ${y})`,
+    impliedTilgung: 'Implied Anfangstilgung (from payment)',
+    anfangstilgung: 'Anfangstilgung',
+    perMonth: '/mo',
+    transactionCosts: 'Transaction costs',
+    effectiveRate: 'Effective fixed rate (incl. Disagio)',
+    effectiveRateVs: (n: string) => ` vs ${n} nominal`,
+    chartNetWorthLabel: 'Line chart: net worth, buy vs. rent',
+    chartNetWorthDesc: (h: number, d: string) => `Net worth comparison over ${h} years; terminal difference ${d}.`,
+    buy: 'Buy',
+    rent: 'Rent',
+    netWorthYTitle: (s: string) => `Net worth (€${s})`,
+    netWorthYTitleReal: ", today's purchasing power",
+    year: (y: number) => `year ${y}`,
+    notInHorizon: 'not within horizon',
+    cumCostTitle: 'Cumulative cost of staying',
+    cumCostLabel: 'Line chart: cumulative cost of staying',
+    cumCostDesc: 'Cumulative spending for buying and renting over the years — the curves diverge with running costs.',
+    buyAllCosts: 'Buy (all costs)',
+    rentAllCosts: 'Rent (all costs)',
+    cumCostYTitle: 'Cumulative cost (€)',
+    sensTitle: 'Sensitivity — what moves the buy−rent outcome most',
+    sensDesc: 'One-at-a-time: each parameter set to its low / high end (MC range if enrolled, otherwise ± 10 %), everything else nominal. Baseline difference: ',
+    sensLabel: 'Bar chart: sensitivity',
+    sensAriaDesc: 'Bars show how much the buy−rent outcome shifts as each parameter varies between its minimum and maximum.',
+    lowEnd: 'at low end',
+    highEnd: 'at high end',
+    sensXTitle: 'Terminal net worth difference, buy − rent (€)',
+    mcTitle: (runs: string) => `Monte Carlo — ${runs} simulated futures`,
+    mcBuyRicher: 'Property: buy ends richer',
+    mcOvertakes: 'Buy overtakes rent within horizon',
+    mcMedianBreakEven: 'Median break-even year',
+    mcMedianDelta: 'Median terminal diff (buy − rent)',
+    mcPctlDelta: '10th–90th pctl terminal diff',
+    mcHistTitle: 'Terminal wealth difference (buy − rent)',
+    mcHistLabel: 'Histogram: terminal wealth difference',
+    mcHistDesc: 'Distribution of simulated terminal differences; bars right of zero mean buying wins.',
+    mcHistXTitle: 'Difference at horizon (€)',
+    runs: 'Runs',
+    fanLabel: 'Band chart: Monte Carlo net worth',
+    fanDesc: '10–90 and 25–75 percentile bands for buying and renting over the years.',
+    buyBand10: 'buy 10–90',
+    buyBand25: 'buy 25–75',
+    buyBandMedian: 'buy median',
+    rentBand10: 'rent 10–90',
+    rentBand25: 'rent 25–75',
+    rentBandMedian: 'rent median',
+    buyMedian: 'Buy (median)',
+    rentMedian: 'Rent (median)',
+    amortCsvHeader: ['Year', 'Annual payment EUR', 'Monthly rate EUR', 'Interest EUR', 'Amortization EUR', 'Sondertilgung EUR', 'Balance year-end EUR'],
+    allCsvHeader: ['Year', 'Net worth buy EUR', 'Net worth rent EUR', 'Property value EUR', 'Loan balance EUR', 'Buy cumulative cost EUR', 'Rent cumulative cost EUR'],
+    amortTitle: 'Amortization — interest vs principal',
+    csvAmortBtn: '⬇ CSV: amortization',
+    csvAllBtn: '⬇ CSV: all yearly data',
+    amortDesc: "Yearly payment in euros, split into interest vs. amortization (regular annuity repayment and Sondertilgung). The total bar height is the year's payment: constant for the annuity shape, declining for linear repayment or after grace years — the reduction is directly visible in euros.",
+    amortLabel: 'Bar chart: amortization',
+    amortAriaDesc: 'Yearly payment in euros split into interest and principal — the total bar height shows whether the payment stays constant (annuity) or declines (linear repayment).',
+    interest: 'Interest',
+    amortizationAnnuity: 'Amortization (annuity)',
+    amortYTitle: 'Yearly payment (€/yr)',
+    amortSummary: (n: number) => `📅 Show monthly rates & yearly detail table (${n} rows)`,
+    colYear: 'Year',
+    colMonthlyRate: 'Monthly rate',
+    colMonthlyRateTitle: 'Monthly mortgage rate ≈ annual payment / 12',
+    colPayment: 'Payment',
+    colInterest: 'Interest',
+    colAmortization: 'Amortization',
+    colBalance: 'Balance (end of year)',
+  },
+} as const;
+
 export function Results({ nominal, mc, sens, inflationPct }: Props): JSX.Element | null {
   const lang = useLang();
+  const t = STR[lang];
   const de = lang === 'de';
   const [realTerms, setRealTerms] = React.useState(false);
 
@@ -37,86 +203,82 @@ export function Results({ nominal, mc, sens, inflationPct }: Props): JSX.Element
   const H = nominal.horizon;
   const inf = inflationPct / 100;
 
-  const termsNote = realTerms
-    ? de ? `real (heutige €, ${fmtPct(inf)} p. a.)` : `real terms (today's €, ${fmtPct(inf)} p.a.)`
-    : de ? 'nominal' : 'nominal terms';
+  const termsNote = realTerms ? t.realNote(fmtPct(inf)) : t.nominalNote;
 
   const nwBuyShown = nominal.nwBuy.map(deflate);
   const nwRentShown = nominal.nwRent.map(deflate);
 
   const yearOf = (y: number | null) =>
-    y !== null ? (de ? `Jahr ${y}` : `year ${y}`) : (de ? 'nicht im Horizont' : 'not within horizon');
+    y !== null ? t.year(y) : t.notInHorizon;
 
   return (
     <div className="results">
       <section className="card">
         <div className="card-head">
-          <h2>{de ? 'Nominales Szenario — Nettovermögen' : 'Nominal scenario — net worth'} ({termsNote})</h2>
-          <label className="terms-toggle" title={de ? 'Alle Beträge durch die Inflation seit heute teilen' : "Divide all amounts by inflation since today"}>
+          <h2>{t.netWorthTitle} ({termsNote})</h2>
+          <label className="terms-toggle" title={t.realToggleTitle}>
             <input
               type="checkbox"
               checked={realTerms}
               onChange={(e) => setRealTerms(e.target.checked)}
             />
-            {de ? 'in realen Preisen zeigen (heutige €)' : "show in real terms (today's €)"}
+            {t.showRealTerms}
           </label>
         </div>
         <div className="keynumbers">
-          <Stat label={de ? `Immobilie + Anlagen (Kaufen, ${termsNote})` : `Property + investments (buy, ${termsNote})`} value={fmtEur(nominal.nwBuy[nominal.nwBuy.length - 1] / Math.pow(1 + inf, realTerms ? H : 0))} />
-          <Stat label={de ? `Portfolio + Kaution (Mieten, ${termsNote})` : `Portfolio + kaution (rent, ${termsNote})`} value={fmtEur(nominal.nwRent[nominal.nwRent.length - 1] / Math.pow(1 + inf, realTerms ? H : 0))} />
+          <Stat label={t.statBuyTotal(termsNote)} value={fmtEur(nominal.nwBuy[nominal.nwBuy.length - 1] / Math.pow(1 + inf, realTerms ? H : 0))} />
+          <Stat label={t.statRentTotal(termsNote)} value={fmtEur(nominal.nwRent[nominal.nwRent.length - 1] / Math.pow(1 + inf, realTerms ? H : 0))} />
           <Stat
-            label={de ? `Differenz (Kaufen − Mieten, ${termsNote})` : `Difference (buy − rent, ${termsNote})`}
+            label={t.statDiff(termsNote)}
             value={fmtSignedEur(nominal.terminalDiff / Math.pow(1 + inf, realTerms ? H : 0))}
             highlight={nominal.terminalDiff >= 0 ? 'good' : 'bad'}
           />
-          <Stat label={de ? 'Break-even-Jahr (Kaufen ≥ Mieten)' : 'Break-even year (buy ≥ rent)'} value={yearOf(nominal.breakEvenYear)} />
-          <Stat label={de ? 'Gesamte Zinslast des Darlehens' : 'Total mortgage interest'} value={fmtEur(nominal.totalInterest)} />
+          <Stat label={t.breakEvenYear} value={yearOf(nominal.breakEvenYear)} />
+          <Stat label={t.totalInterest} value={fmtEur(nominal.totalInterest)} />
           {nominal.loanAmount > 0 && (
             <Stat
-              label={de ? `Restschuld nach Zinsbindung (Jahr ${nominal.fixationYear})` : `Restschuld after fixed period (year ${nominal.fixationYear})`}
+              label={t.restschuldAtFixation(nominal.fixationYear)}
               value={fmtEur(nominal.restschuldAtFixation)}
             />
           )}
           {nominal.loanAmount > 0 && (
             <Stat
               label={nominal.paymentMode
-                ? de ? 'Implizite Anfangstilgung (aus der Rate)' : 'Implied Anfangstilgung (from payment)'
-                : 'Anfangstilgung'}
-              value={` ${fmtPct(nominal.effectiveTilgungPct / 100)} · ${fmtEur(nominal.effectiveMonthlyPayment)}${de ? '/Mon.' : '/mo'}`}
+                ? t.impliedTilgung
+                : t.anfangstilgung}
+              value={` ${fmtPct(nominal.effectiveTilgungPct / 100)} · ${fmtEur(nominal.effectiveMonthlyPayment)}${t.perMonth}`}
             />
           )}
-          <Stat label={de ? 'Kaufnebenkosten' : 'Transaction costs'} value={fmtEur(nominal.transactionCosts)} />
+          <Stat label={t.transactionCosts} value={fmtEur(nominal.transactionCosts)} />
           {nominal.effectiveFixedRatePct !== nominal.nominalFixedRatePct && (
             <Stat
-              label={de ? 'Effektiver Sollzins (inkl. Disagio)' : 'Effective fixed rate (incl. Disagio)'}
-              value={`${fmtPct(nominal.effectiveFixedRatePct / 100)}${de ? ` statt ${fmtPct(nominal.nominalFixedRatePct / 100)} nominal` : ` vs ${fmtPct(nominal.nominalFixedRatePct / 100)} nominal`}`}
+              label={t.effectiveRate}
+              value={`${fmtPct(nominal.effectiveFixedRatePct / 100)}${t.effectiveRateVs(fmtPct(nominal.nominalFixedRatePct / 100))}`}
             />
           )}
         </div>
         <Plot
-          ariaLabel={de ? 'Liniendiagramm: Nettovermögen Kaufen vs. Mieten' : 'Line chart: net worth, buy vs. rent'}
-          ariaDescription={de
-            ? `Vergleich der Nettovermögen über ${H} Jahre; Enddifferenz ${fmtSignedEur(nominal.terminalDiff)}.`
-            : `Net worth comparison over ${H} years; terminal difference ${fmtSignedEur(nominal.terminalDiff)}.`}
+          ariaLabel={t.chartNetWorthLabel}
+          ariaDescription={t.chartNetWorthDesc(H, fmtSignedEur(nominal.terminalDiff))}
           data={[
             {
               x: nominal.years,
               y: nwBuyShown,
-              name: de ? 'Kaufen' : 'Buy',
+              name: t.buy,
               mode: 'lines',
               line: { color: COLORS.buy, width: 3 },
             },
             {
               x: nominal.years,
               y: nwRentShown,
-              name: de ? 'Mieten' : 'Rent',
+              name: t.rent,
               mode: 'lines',
               line: { color: COLORS.rent, width: 3 },
             },
           ]}
           layout={chartLayout({
             xTitle: yearAxisTitle(lang),
-            yTitle: de ? `Nettovermögen (€${realTerms ? ', heutige Kaufkraft' : ''})` : `Net worth (€${realTerms ? ", today's purchasing power" : ''})`,
+            yTitle: t.netWorthYTitle(realTerms ? t.netWorthYTitleReal : ''),
             yTickFormat: ',.0f',
           })}
         />
@@ -125,17 +287,15 @@ export function Results({ nominal, mc, sens, inflationPct }: Props): JSX.Element
       {nominal.loanAmount > 0 && <AmortizationSection amort={nominal.amortization} nominal={nominal} />}
 
       <section className="card">
-        <h2>{de ? 'Kumulierte Kosten des Wohnens' : 'Cumulative cost of staying'}</h2>
+        <h2>{t.cumCostTitle}</h2>
         <Plot
-          ariaLabel={de ? 'Liniendiagramm: kumulierte Kosten des Wohnens' : 'Line chart: cumulative cost of staying'}
-          ariaDescription={de
-            ? 'Kumulierte Ausgaben für Kaufen und Mieten über die Jahre — die Kurven laufen auseinander, je höher die laufenden Kosten sind.'
-            : 'Cumulative spending for buying and renting over the years — the curves diverge with running costs.'}
+          ariaLabel={t.cumCostLabel}
+          ariaDescription={t.cumCostDesc}
           data={[
             {
               x: nominal.years,
               y: nominal.buyCumCost,
-              name: de ? 'Kaufen (alle Kosten)' : 'Buy (all costs)',
+              name: t.buyAllCosts,
               mode: 'lines',
               stackgroup: undefined,
               line: { color: COLORS.buy },
@@ -144,7 +304,7 @@ export function Results({ nominal, mc, sens, inflationPct }: Props): JSX.Element
             {
               x: nominal.years,
               y: nominal.rentCumCost,
-              name: de ? 'Mieten (alle Kosten)' : 'Rent (all costs)',
+              name: t.rentAllCosts,
               mode: 'lines',
               line: { color: COLORS.rent },
               fill: 'tozeroy',
@@ -152,7 +312,7 @@ export function Results({ nominal, mc, sens, inflationPct }: Props): JSX.Element
           ]}
           layout={chartLayout({
             xTitle: yearAxisTitle(lang),
-            yTitle: de ? 'Kumulierte Kosten (€)' : 'Cumulative cost (€)',
+            yTitle: t.cumCostYTitle,
             yTickFormat: ',.0f',
           })}
         />
@@ -162,18 +322,14 @@ export function Results({ nominal, mc, sens, inflationPct }: Props): JSX.Element
 
       {sens && sens.rows.length > 0 && (
         <section className="card">
-          <h2>{de ? 'Sensitivität — was das Kaufen−-Mieten-Ergebnis am meisten bewegt' : 'Sensitivity — what moves the buy−rent outcome most'}</h2>
+          <h2>{t.sensTitle}</h2>
           <p className="muted">
-            {de
-              ? 'Einzeln nacheinander: jeder Parameter an sein niedriges / hohes Ende gesetzt (MC-Bereich, falls enrolliert, sonst ± 10 %), alles andere nominal. Baseline-Differenz: '
-              : 'One-at-a-time: each parameter set to its low / high end (MC range if enrolled, otherwise ± 10 %), everything else nominal. Baseline difference: '}
+            {t.sensDesc}
             {fmtSignedEur(sens.baseDiff)}.
           </p>
           <Plot
-            ariaLabel={de ? 'Balkendiagramm: Sensitivität' : 'Bar chart: sensitivity'}
-            ariaDescription={de
-              ? 'Balken zeigen, wie stark sich das Kaufen−Mieten-Ergebnis ändert, wenn jeder Parameter zwischen Minimum und Maximum variiert.'
-              : 'Bars show how much the buy−rent outcome shifts as each parameter varies between its minimum and maximum.'}
+            ariaLabel={t.sensLabel}
+            ariaDescription={t.sensAriaDesc}
             height={Math.max(240, Math.min(sens.rows.length, 14) * 34)}
             data={[
               {
@@ -181,7 +337,7 @@ export function Results({ nominal, mc, sens, inflationPct }: Props): JSX.Element
                 orientation: 'h',
                 y: sens.rows.map((r) => sensRowLabel(r, de)),
                 x: sens.rows.map((r) => r.diffAtLow),
-                name: de ? 'am unteren Ende' : 'at low end',
+                name: t.lowEnd,
                 marker: { color: '#c05621' },
               },
               {
@@ -189,12 +345,12 @@ export function Results({ nominal, mc, sens, inflationPct }: Props): JSX.Element
                 orientation: 'h',
                 y: sens.rows.map((r) => sensRowLabel(r, de)),
                 x: sens.rows.map((r) => r.diffAtHigh),
-                name: de ? 'am oberen Ende' : 'at high end',
+                name: t.highEnd,
                 marker: { color: '#1a7f4b' },
               },
             ]}
             layout={chartLayout({
-              xTitle: de ? 'Endvermögensdifferenz, Kaufen − Mieten (€)' : 'Terminal net worth difference, buy − rent (€)',
+              xTitle: t.sensXTitle,
               xTickFormat: ',.0f',
               margin: { l: 260 },
               hoverX: false,
@@ -226,33 +382,29 @@ function MonteCarloResults({
   inflationPct: number;
 }): JSX.Element {
   const lang = useLang();
-  const de = lang === 'de';
+  const t = STR[lang];
   const years = mc.years;
   const H = years.length - 1;
-  const termsNote = realTerms
-    ? de ? `real (heutige €, ${fmtPct(inflationPct / 100)} p. a.)` : `real terms (today's €, ${fmtPct(inflationPct / 100)} p.a.)`
-    : de ? 'nominal' : 'nominal terms';
+  const termsNote = realTerms ? t.realNote(fmtPct(inflationPct / 100)) : t.nominalNote;
   return (
     <>
       <section className="card">
-        <h2>{de ? `Monte Carlo — ${mc.runs.toLocaleString('de-DE')} simulierte Zukünfte` : `Monte Carlo — ${mc.runs.toLocaleString('de-DE')} simulated futures`} ({termsNote})</h2>
+        <h2>{t.mcTitle(mc.runs.toLocaleString('de-DE'))} ({termsNote})</h2>
         <div className="keynumbers">
-          <Stat label={de ? 'Immobilie: Kaufen endet reicher' : 'Property: buy ends richer'} value={fmtPct(mc.probBuyBeats)} highlight={mc.probBuyBeats >= 0.5 ? 'good' : 'bad'} />
-          <Stat label={de ? 'Kaufen überholt Mieten im Horizont' : 'Buy overtakes rent within horizon'} value={fmtPct(mc.probBreakeven)} />
-          <Stat label={de ? 'Medianes Break-even-Jahr' : 'Median break-even year'} value={mc.medianBreakEven !== null ? (de ? `Jahr ${mc.medianBreakEven}` : `year ${mc.medianBreakEven}`) : '—'} />
-          <Stat label={de ? 'Medianes Endvermögens-Delta (Kaufen − Mieten)' : 'Median terminal diff (buy − rent)'} value={fmtSignedEur(deflate(mc.diffBands.p50[years.length - 1], H))} />
-          <Stat label={de ? '10.–90. Perzentil des Endvermögens-Deltas' : '10th–90th pctl terminal diff'} value={`${fmtEur(deflate(mc.diffBands.p10[years.length - 1], H))} … ${fmtEur(deflate(mc.diffBands.p90[years.length - 1], H))}`} />
+          <Stat label={t.mcBuyRicher} value={fmtPct(mc.probBuyBeats)} highlight={mc.probBuyBeats >= 0.5 ? 'good' : 'bad'} />
+          <Stat label={t.mcOvertakes} value={fmtPct(mc.probBreakeven)} />
+          <Stat label={t.mcMedianBreakEven} value={mc.medianBreakEven !== null ? t.year(mc.medianBreakEven) : '—'} />
+          <Stat label={t.mcMedianDelta} value={fmtSignedEur(deflate(mc.diffBands.p50[years.length - 1], H))} />
+          <Stat label={t.mcPctlDelta} value={`${fmtEur(deflate(mc.diffBands.p10[years.length - 1], H))} … ${fmtEur(deflate(mc.diffBands.p90[years.length - 1], H))}`} />
         </div>
         <FanChart mc={mc} deflate={deflate} realTerms={realTerms} />
       </section>
 
       <section className="card">
-        <h2>{de ? 'Endvermögensdifferenz (Kaufen − Mieten)' : 'Terminal wealth difference (buy − rent)'}</h2>
+        <h2>{t.mcHistTitle}</h2>
         <Plot
-          ariaLabel={de ? 'Histogramm: Endvermögensdifferenz' : 'Histogram: terminal wealth difference'}
-          ariaDescription={de
-            ? 'Verteilung der simulierten Enddifferenzen; Balken rechts von null bedeuten Kaufen gewinnt.'
-            : 'Distribution of simulated terminal differences; bars right of zero mean buying wins.'}
+          ariaLabel={t.mcHistLabel}
+          ariaDescription={t.mcHistDesc}
           data={[
             {
               x: mc.terminalDiff.map((v) => deflate(v, H)),
@@ -262,9 +414,9 @@ function MonteCarloResults({
             },
           ]}
           layout={chartLayout({
-            xTitle: de ? 'Differenz am Horizont (€)' : 'Difference at horizon (€)',
+            xTitle: t.mcHistXTitle,
             xTickFormat: ',.0f',
-            yTitle: de ? 'Läufe' : 'Runs',
+            yTitle: t.runs,
             bargap: 0.05,
           })}
         />
@@ -284,7 +436,7 @@ function FanChart({
   realTerms: boolean;
 }): JSX.Element {
   const lang = useLang();
-  const de = lang === 'de';
+  const t = STR[lang];
   const years = mc.years;
   const def = (arr: number[]) => arr.map(deflate);
 
@@ -315,27 +467,25 @@ function FanChart({
 
   return (
     <Plot
-      ariaLabel={de ? 'Bänderdiagramm: Monte-Carlo-Nettovermögen' : 'Band chart: Monte Carlo net worth'}
-      ariaDescription={de
-        ? '10–90- und 25–75-Perzentilbänder für Kaufen und Mieten über die Jahre.'
-        : '10–90 and 25–75 percentile bands for buying and renting over the years.'}
+      ariaLabel={t.fanLabel}
+      ariaDescription={t.fanDesc}
       height={340}
       data={[
         // buy bands
-        bandStart(mc.buyBands.p10, de ? 'kaufen 10–90' : 'buy 10–90', 'rgba(26,127,75,0.15)'),
-        bandFill(mc.buyBands.p90, mc.buyBands.p10, de ? 'kaufen 10–90' : 'buy 10–90', 'rgba(26,127,75,0.15)'),
-        bandFill(mc.buyBands.p75, mc.buyBands.p25, de ? 'kaufen 25–75' : 'buy 25–75', 'rgba(26,127,75,0.3)'),
-        bandFill(mc.buyBands.p50, mc.buyBands.p25, de ? 'kaufen median' : 'buy median', 'rgba(26,127,75,0.3)'),
+        bandStart(mc.buyBands.p10, t.buyBand10, 'rgba(26,127,75,0.15)'),
+        bandFill(mc.buyBands.p90, mc.buyBands.p10, t.buyBand10, 'rgba(26,127,75,0.15)'),
+        bandFill(mc.buyBands.p75, mc.buyBands.p25, t.buyBand25, 'rgba(26,127,75,0.3)'),
+        bandFill(mc.buyBands.p50, mc.buyBands.p25, t.buyBandMedian, 'rgba(26,127,75,0.3)'),
         // rent bands
-        bandStart(mc.rentBands.p10, de ? 'mieten 10–90' : 'rent 10–90', 'rgba(192,86,33,0.12)'),
-        bandFill(mc.rentBands.p90, mc.rentBands.p10, de ? 'mieten 10–90' : 'rent 10–90', 'rgba(192,86,33,0.12)'),
-        bandFill(mc.rentBands.p75, mc.rentBands.p25, de ? 'mieten 25–75' : 'rent 25–75', 'rgba(192,86,33,0.25)'),
-        bandFill(mc.rentBands.p50, mc.rentBands.p25, de ? 'mieten median' : 'rent median', 'rgba(192,86,33,0.25)'),
+        bandStart(mc.rentBands.p10, t.rentBand10, 'rgba(192,86,33,0.12)'),
+        bandFill(mc.rentBands.p90, mc.rentBands.p10, t.rentBand10, 'rgba(192,86,33,0.12)'),
+        bandFill(mc.rentBands.p75, mc.rentBands.p25, t.rentBand25, 'rgba(192,86,33,0.25)'),
+        bandFill(mc.rentBands.p50, mc.rentBands.p25, t.rentBandMedian, 'rgba(192,86,33,0.25)'),
         // medians on top
         {
           x: years,
           y: def(mc.buyBands.p50),
-          name: de ? 'Kaufen (Median)' : 'Buy (median)',
+          name: t.buyMedian,
           type: 'scatter',
           mode: 'lines',
           line: { color: COLORS.buy, width: 2 },
@@ -343,7 +493,7 @@ function FanChart({
         {
           x: years,
           y: def(mc.rentBands.p50),
-          name: de ? 'Mieten (Median)' : 'Rent (median)',
+          name: t.rentMedian,
           type: 'scatter',
           mode: 'lines',
           line: { color: COLORS.rent, width: 2 },
@@ -351,7 +501,7 @@ function FanChart({
       ]}
       layout={chartLayout({
         xTitle: yearAxisTitle(lang),
-        yTitle: de ? `Nettovermögen (€${realTerms ? ', heutige Kaufkraft' : ''})` : `Net worth (€${realTerms ? ", today's purchasing power" : ''})`,
+        yTitle: t.netWorthYTitle(realTerms ? t.netWorthYTitleReal : ''),
         yTickFormat: ',.0f',
       })}
     />
@@ -369,7 +519,7 @@ const AMORT_COLORS = {
  *  Sondertilgung, remaining balance). Rows stop when the loan is repaid. */
 function AmortizationSection({ amort, nominal }: { amort: AmortYear[]; nominal: ScenarioResult }): JSX.Element {
   const lang = useLang();
-  const de = lang === 'de';
+  const t = STR[lang];
   const rows = React.useMemo(() => {
     const active = amort.filter((r) => r.payment > 0.005 || r.balanceEnd > 0.005);
     return active.length > 0 ? active : amort;
@@ -378,18 +528,14 @@ function AmortizationSection({ amort, nominal }: { amort: AmortYear[]; nominal: 
   const exportAmortCsv = () =>
     downloadCsv(
       'amortization.csv',
-      de
-        ? ['Jahr', 'Jahreszahlung EUR', 'Monatsrate EUR', 'Zins EUR', 'Tilgung EUR', 'Sondertilgung EUR', 'Restschuld Jahresende EUR']
-        : ['Year', 'Annual payment EUR', 'Monthly rate EUR', 'Interest EUR', 'Amortization EUR', 'Sondertilgung EUR', 'Balance year-end EUR'],
+      [...t.amortCsvHeader],
       rows.map((r) => [r.year, r.payment.toFixed(2), (r.payment / 12).toFixed(2), r.interest.toFixed(2), r.principal.toFixed(2), r.sondertilgung.toFixed(2), r.balanceEnd.toFixed(2)]),
     );
 
   const exportAllCsv = () =>
     downloadCsv(
       'buy-vs-rent-yearly.csv',
-      de
-        ? ['Jahr', 'Nettovermögen Kaufen EUR', 'Nettovermögen Mieten EUR', 'Immobilienwert EUR', 'Darlehensrest EUR', 'Kumulierte Kosten Kaufen EUR', 'Kumulierte Kosten Mieten EUR']
-        : ['Year', 'Net worth buy EUR', 'Net worth rent EUR', 'Property value EUR', 'Loan balance EUR', 'Buy cumulative cost EUR', 'Rent cumulative cost EUR'],
+      [...t.allCsvHeader],
       nominal.years.map((y, i) => [
         y,
         nominal.nwBuy[i].toFixed(2),
@@ -406,34 +552,30 @@ function AmortizationSection({ amort, nominal }: { amort: AmortYear[]; nominal: 
   return (
     <section className="card">
       <div className="card-head">
-        <h2>{de ? 'Tilgungsplan — Zins vs. Tilgung' : 'Amortization — interest vs principal'}</h2>
+        <h2>{t.amortTitle}</h2>
         <div className="csv-actions">
-          <button onClick={exportAmortCsv}>{de ? '⬇ CSV: Tilgungsplan' : '⬇ CSV: amortization'}</button>
-          <button onClick={exportAllCsv}>{de ? '⬇ CSV: alle Jahresdaten' : '⬇ CSV: all yearly data'}</button>
+          <button onClick={exportAmortCsv}>{t.csvAmortBtn}</button>
+          <button onClick={exportAllCsv}>{t.csvAllBtn}</button>
         </div>
       </div>
       <p className="muted">
-        {de
-          ? 'Jahreszahlung in Euro, aufgeteilt nach Zinsen vs. Tilgung (reguläre Annuitätentilgung und Sondertilgung). Die Gesamthöhe der Balken ist die jeweilige Jahreszahlung: bei der Annuität konstant, bei linearer Tilgung oder nach Tilgungsfreijahren sinkt sie — der Rückgang ist direkt in Euro sichtbar.'
-          : "Yearly payment in euros, split into interest vs. amortization (regular annuity repayment and Sondertilgung). The total bar height is the year's payment: constant for the annuity shape, declining for linear repayment or after grace years — the reduction is directly visible in euros."}
+        {t.amortDesc}
       </p>
       <Plot
-        ariaLabel={de ? 'Balkendiagramm: Tilgungsplan' : 'Bar chart: amortization'}
-        ariaDescription={de
-          ? 'Jährliche Zahlung in Euro, aufgeteilt in Zins- und Tilgungsanteil — die Gesamthöhe der Balken zeigt, ob die Zahlung konstant bleibt (Annuität) oder sinkt (lineare Tilgung).'
-          : 'Yearly payment in euros split into interest and principal — the total bar height shows whether the payment stays constant (annuity) or declines (linear repayment).'}
+        ariaLabel={t.amortLabel}
+        ariaDescription={t.amortAriaDesc}
         data={[
           {
             x,
             y: rows.map((r) => r.interest),
-            name: de ? 'Zins' : 'Interest',
+            name: t.interest,
             type: 'bar',
             marker: { color: AMORT_COLORS.interest },
           },
           {
             x,
             y: rows.map((r) => r.principal), // yearlyAmortization already excludes sondertilgung
-            name: de ? 'Tilgung (Annuität)' : 'Amortization (annuity)',
+            name: t.amortizationAnnuity,
             type: 'bar',
             marker: { color: AMORT_COLORS.principal },
           },
@@ -447,7 +589,7 @@ function AmortizationSection({ amort, nominal }: { amort: AmortYear[]; nominal: 
         ]}
         layout={chartLayout({
           xTitle: yearAxisTitle(lang),
-          yTitle: de ? 'Jahreszahlung (€/Jahr)' : 'Yearly payment (€/yr)',
+          yTitle: t.amortYTitle,
           yTickSuffix: ' €',
           yTickFormat: ',.0f',
           margin: { l: 60 },
@@ -456,25 +598,25 @@ function AmortizationSection({ amort, nominal }: { amort: AmortYear[]; nominal: 
         })}
       />
       <details className="amort-details">
-        <summary>{de ? `📅 Monatsraten & Jahrestabelle zeigen (${rows.length} Zeilen)` : `📅 Show monthly rates & yearly detail table (${rows.length} rows)`}</summary>
+        <summary>{t.amortSummary(rows.length)}</summary>
         <div className="amort-table-wrap">
           <table className="amort-table">
             <thead>
               <tr>
-                <th>{de ? 'Jahr' : 'Year'}</th>
-                <th title={de ? 'Monatsrate ≈ Jahreszahlung / 12' : 'Monthly mortgage rate ≈ annual payment / 12'}>{de ? 'Monatsrate' : 'Monthly rate'}</th>
-                <th>{de ? 'Zahlung' : 'Payment'}</th>
-                <th>{de ? 'Zins' : 'Interest'}</th>
-                <th>{de ? 'Tilgung' : 'Amortization'}</th>
+                <th>{t.colYear}</th>
+                <th title={t.colMonthlyRateTitle}>{t.colMonthlyRate}</th>
+                <th>{t.colPayment}</th>
+                <th>{t.colInterest}</th>
+                <th>{t.colAmortization}</th>
                 <th>Sondertilgung</th>
-                <th>{de ? 'Restschuld (Jahresende)' : 'Balance (end of year)'}</th>
+                <th>{t.colBalance}</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.year}>
                   <td>{r.year}</td>
-                  <td>{r.payment > 0.005 ? `${fmtEur(r.payment / 12)}${de ? '/Mon.' : '/mo'}` : '—'}</td>
+                  <td>{r.payment > 0.005 ? `${fmtEur(r.payment / 12)}${t.perMonth}` : '—'}</td>
                   <td>{fmtEur(r.payment)}</td>
                   <td className="amort-neg">{fmtEur(r.interest)}</td>
                   <td className="amort-pos">{fmtEur(r.principal)}</td>
