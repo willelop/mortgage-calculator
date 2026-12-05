@@ -13,5 +13,6 @@ export function downloadCsv(filename: string, headers: string[], rows: (string |
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  // Delay revocation so mobile Safari has time to initiate the blob download.
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

@@ -4,6 +4,11 @@ export type Theme = 'light' | 'dark';
 
 const THEME_KEY = 'buyvsrent.theme';
 
+function syncThemeColorMeta(theme: Theme): void {
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#161a1e' : '#1f744b');
+}
+
 /** Read the stored/system theme and apply it immediately (no flash on load). */
 export function initialTheme(): Theme {
   let theme: Theme = 'light';
@@ -15,11 +20,13 @@ export function initialTheme(): Theme {
     // storage unavailable — stay light
   }
   document.documentElement.dataset.theme = theme;
+  syncThemeColorMeta(theme);
   return theme;
 }
 
 export function applyTheme(theme: Theme): void {
   document.documentElement.dataset.theme = theme;
+  syncThemeColorMeta(theme);
   try {
     localStorage.setItem(THEME_KEY, theme);
   } catch {
@@ -27,7 +34,7 @@ export function applyTheme(theme: Theme): void {
   }
 }
 
- /** Colors for the Plotly charts, read from the active theme's CSS variables. */
+/** Colors for the Plotly charts, read from the active theme's CSS variables. */
 export function chartColors(): { font: string; grid: string; line: string } {
   const cs = getComputedStyle(document.documentElement);
   const read = (name: string, fallback: string) => cs.getPropertyValue(name).trim() || fallback;

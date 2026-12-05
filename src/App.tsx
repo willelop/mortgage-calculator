@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MantineProvider, Button, SegmentedControl } from '@mantine/core';
+import { MantineProvider, Button, Modal, SegmentedControl, TextInput } from '@mantine/core';
 import { mantineTheme } from './ui/mantine-theme';
 import { ParamState, defaultState, switchOn, num } from './engine/params';
 import { runScenario, ScenarioResult, loanAmountFor } from './engine/simulate';
@@ -18,7 +18,7 @@ import { fmtEur } from './format';
 import { useLang, setLang } from './i18n';
 import {
   applyPreset, PRESETS, fromLocation, fromLocationAsync, toShareUrlAsync,
-  localStorageSave, localStorageLoad,
+  localStorageSave, localStorageLoad, localStorageNames, localStorageDelete,
   autosaveState, loadAutosave,
 } from './engine/state-io';
 
@@ -33,6 +33,7 @@ export default function App(): JSX.Element {
     applyTheme(next); // set the DOM attribute before the re-render so charts recolor correctly
     setTheme(next);
   }, [theme]);
+
   const [state, setState] = useState<ParamState>(() => {
     // Priority: shared URL → last session (autosave) → defaults
     const fromUrl = fromLocation();
@@ -52,16 +53,28 @@ export default function App(): JSX.Element {
   const [running, setRunning] = useState<'nominal' | 'mc' | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [preset, setPreset] = useState('');
+  const [savedNames, setSavedNames] = useState<string[]>(() => localStorageNames());
   const [mcProgress, setMcProgress] = useState<number | null>(null);
   // main toggle: inputs or results. Both columns stay mounted; inactive is hidden.
   const [mainTab, setMainTab] = useState<'inputs' | 'results'>('inputs');
   // scenario comparison (roadmap 4c): name of a saved scenario shown side by side
   const [compareName, setCompareName] = useState<string | null>(null);
 
+  // Mobile-friendly modals replacing window.prompt / window.alert
+  const [saveModalOpen, setSaveModalOpen] = useState(false);
+  const [saveNameDraft, setSaveNameDraft] = useState('');
+  const [shareUrlModal, setShareUrlModal] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<'clearSaved' | 'reset' | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const toastTimerRef = useRef<number | undefined>(undefined);
   const showToast = useCallback((msg: string) => {
+    window.clearTimeout(toastTimerRef.current);
     setToast(msg);
-    window.setTimeout(() => setToast(null), 2500);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 2500);
   }, []);
+
+  useEffect(() => () => window.clearTimeout(toastTimerRef.current), []);
 
   // autosave: persist every state change (debounced) so the next visit restores it
   const autosaveTimer = useRef<number | undefined>(undefined);
@@ -72,15 +85,17 @@ export default function App(): JSX.Element {
   }, [state]);
 
   // compressed share link (roadmap 3b): the sync decode can't inflate it, so
-  // re-check asynchronously once mounted and apply the state if it decodes
+  // re-check asynchronously once mounted, apply the state, and refresh results
   useEffect(() => {
     if (!new URLSearchParams(window.location.search).get('s')) return;
     if (fromLocation()) return; // plain link already applied synchronously
     let alive = true;
     fromLocationAsync().then((s) => {
       if (alive && s) {
-        restoredRef.current = true;
         setState(s);
+        setNominal(runScenario(s));
+        setSens(sensitivityAnalysis(s));
+        showToast(de ? 'Geteiltes Szenario geladen.' : 'Shared scenario loaded.');
       }
     });
     return () => { alive = false; };
@@ -96,24 +111,29 @@ export default function App(): JSX.Element {
   }, [mountedOnce, showToast, de]);
 
   // PWA service worker (roadmap 4d): production only, never under automation
-  // (Playwright/webdriver) so e2e runs stay deterministic. When an updated
-  // worker takes control (skipWaiting + clients.claim in sw.js), tell the user.
+  // (Playwright/webdriver) so e2e runs stay deterministic. Only notify when an
+  // existing controller is replaced (never on first-time install).
   useEffect(() => {
     if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
     if ((navigator as { webdriver?: boolean }).webdriver) return;
     let alive = true;
+    let notified = false;
+    const hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.register('./sw.js').catch(() => {
       /* registration failed (e.g. insecure context) — the app works without */
     });
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (alive) {
+    const onControllerChange = () => {
+      if (alive && hadController && !notified) {
+        notified = true;
         showToast(
           de ? '🔄 Neue Version installiert — bitte neu laden.' : '🔄 New version installed — please reload.',
         );
       }
-    });
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
     return () => {
       alive = false;
+      navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showToast, de]);
@@ -147,7 +167,7 @@ export default function App(): JSX.Element {
       }
       if (msg.type === 'error') {
         if (msg.error && msg.error !== 'cancelled') {
-          window.alert(`${msg.error.includes('Monte Carlo failed') ? msg.error : de ? 'Monte Carlo fehlgeschlagen: ' + msg.error : 'Monte Carlo failed: ' + msg.error}`);
+          setErrorMsg(`${msg.error.includes('Monte Carlo failed') ? msg.error : de ? 'Monte Carlo fehlgeschlagen: ' + msg.error : 'Monte Carlo failed: ' + msg.error}`);
         }
         setMcProgress(null);
         setRunning(null);
@@ -258,7 +278,7 @@ export default function App(): JSX.Element {
       await navigator.clipboard.writeText(url);
       showToast(de ? 'Link in die Zwischenablage kopiert.' : 'Link copied to clipboard.');
     } catch {
-      window.prompt(de ? 'Link kopieren:' : 'Copy this link:', url);
+      setShareUrlModal(url);
     }
   }, [state, showToast, de]);
 
@@ -270,23 +290,70 @@ export default function App(): JSX.Element {
       return;
     }
     const p = PRESETS.find((x) => x.name === name);
-    if (p) setState((s) => applyPreset(s, p));
+    if (p) {
+      const next = applyPreset(state, p);
+      setState(next);
+      setNominal(runScenario(next));
+      setSens(sensitivityAnalysis(next));
+      setMc(null);
+    }
   };
 
-  const saveScenario = () => {
-    const name = window.prompt(
-      de ? 'Szenario-Name:' : 'Scenario name:',
-      preset.startsWith('__local:') ? preset.slice(8) : preset || (de ? 'Mein Szenario' : 'My scenario'),
-    );
-    if (name) {
-      localStorageSave(name, state);
-      setPreset(`__local:${name}`);
-    }
+  const openSaveModal = () => {
+    const suggested = preset.startsWith('__local:')
+      ? preset.slice(8)
+      : preset || (de ? 'Mein Szenario' : 'My scenario');
+    setSaveNameDraft(suggested);
+    setSavedNames(localStorageNames());
+    setSaveModalOpen(true);
+  };
+
+  const confirmSaveScenario = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const name = saveNameDraft.trim();
+    if (!name) return;
+    localStorageSave(name, state);
+    setSavedNames(localStorageNames());
+    setPreset(`__local:${name}`);
+    setSaveModalOpen(false);
+    showToast(de ? `Szenario „${name}“ gespeichert.` : `Saved scenario "${name}".`);
+  };
+
+  const deleteSavedOne = (name: string) => {
+    localStorageDelete(name);
+    setSavedNames(localStorageNames());
+    if (preset === `__local:${name}`) setPreset('');
+    if (compareName === name) setCompareName(null);
   };
 
   const loadScenario = (name: string) => {
     const s = localStorageLoad(name);
-    if (s) setState(s);
+    if (s) {
+      setState(s);
+      setNominal(runScenario(s));
+      setSens(sensitivityAnalysis(s));
+      setMc(null);
+      showToast(de ? `Szenario „${name}“ geladen.` : `Loaded "${name}".`);
+    }
+  };
+
+  const executeConfirmedAction = () => {
+    if (confirmAction === 'clearSaved') {
+      localStorageNames().forEach(localStorageDelete);
+      setSavedNames([]);
+      if (preset.startsWith('__local:')) setPreset('');
+      setCompareName(null);
+      showToast(de ? 'Gespeicherte Szenarien gelöscht.' : 'Saved scenarios cleared.');
+    } else if (confirmAction === 'reset') {
+      const next = defaultState();
+      setState(next);
+      setPreset('');
+      setNominal(runScenario(next));
+      setSens(sensitivityAnalysis(next));
+      setMc(null);
+      showToast(de ? 'Auf Standardwerte zurückgesetzt.' : 'Reset to defaults.');
+    }
+    setConfirmAction(null);
   };
 
   // scenario comparison (roadmap 4c): empty name ends the comparison
@@ -321,17 +388,19 @@ export default function App(): JSX.Element {
           theme={theme}
           state={state}
           preset={preset}
+          savedNames={savedNames}
           compareName={compareName}
           onToggleLang={() => setLang(de ? 'en' : 'de')}
           onToggleTheme={toggleTheme}
           onPreset={applyPresetByName}
           onShare={share}
-          onSave={saveScenario}
-          onReset={() => setState(defaultState())}
+          onSave={openSaveModal}
+          onClearSaved={() => setConfirmAction('clearSaved')}
+          onReset={() => setConfirmAction('reset')}
           onStateChange={setState}
           onCompare={handleCompare}
         />
-        {toast && <div className="toast">{toast}</div>}
+        {toast && <div className="toast" role="status" aria-live="polite">{toast}</div>}
       </header>
 
       <Warnings
@@ -415,6 +484,125 @@ export default function App(): JSX.Element {
       <footer>
         <span>{de ? '100 % client-seitig, mit KI generiert (Mistral Vibe) — bereit für GitHub Pages. Keine Daten verlassen deinen Browser.' : '100 % client-side, generated with AI (Mistral Vibe) — GitHub Pages-ready. No data leaves your browser.'}</span>
       </footer>
+
+      <Modal
+        opened={saveModalOpen}
+        onClose={() => setSaveModalOpen(false)}
+        title={de ? 'Szenario lokal speichern' : 'Save scenario locally'}
+        transitionProps={{ duration: 0 }}
+        centered
+      >
+        <form onSubmit={confirmSaveScenario} className="modal-stack">
+          <TextInput
+            label={de ? 'Szenario-Name' : 'Scenario name'}
+            value={saveNameDraft}
+            onChange={(e) => setSaveNameDraft(e.currentTarget.value)}
+            data-autofocus
+          />
+          <div className="modal-actions">
+            <Button variant="default" onClick={() => setSaveModalOpen(false)}>
+              {de ? 'Abbrechen' : 'Cancel'}
+            </Button>
+            <Button type="submit" variant="filled" color="brand" disabled={!saveNameDraft.trim()}>
+              {de ? 'Speichern' : 'Save'}
+            </Button>
+          </div>
+        </form>
+        {savedNames.length > 0 && (
+          <div className="saved-list">
+            <p className="muted">{de ? 'Gespeicherte Szenarien:' : 'Saved scenarios:'}</p>
+            {savedNames.map((n) => (
+              <div key={n} className="saved-item">
+                <button
+                  type="button"
+                  className="saved-item-name"
+                  onClick={() => {
+                    setPreset(`__local:${n}`);
+                    loadScenario(n);
+                    setSaveModalOpen(false);
+                  }}
+                >
+                  {n}
+                </button>
+                <Button
+                  size="xs"
+                  variant="light"
+                  color="red"
+                  onClick={() => deleteSavedOne(n)}
+                  aria-label={de ? `${n} löschen` : `Delete ${n}`}
+                >
+                  🗑
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        opened={shareUrlModal !== null}
+        onClose={() => setShareUrlModal(null)}
+        title={de ? 'Link teilen' : 'Share link'}
+        transitionProps={{ duration: 0 }}
+        centered
+      >
+        <div className="modal-stack">
+          <TextInput
+            readOnly
+            value={shareUrlModal ?? ''}
+            onFocus={(e) => e.currentTarget.select()}
+            aria-label={de ? 'Geteilter Link' : 'Shared link'}
+          />
+          <div className="modal-actions">
+            <Button variant="default" onClick={() => setShareUrlModal(null)}>
+              {de ? 'Schließen' : 'Close'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        opened={confirmAction !== null}
+        onClose={() => setConfirmAction(null)}
+        title={
+          confirmAction === 'clearSaved'
+            ? (de ? 'Gespeicherte Szenarien löschen?' : 'Delete all saved scenarios?')
+            : (de ? 'Auf Standardwerte zurücksetzen?' : 'Reset to defaults?')
+        }
+        transitionProps={{ duration: 0 }}
+        centered
+      >
+        <div className="modal-stack">
+          <p className="muted" style={{ margin: 0 }}>
+            {confirmAction === 'clearSaved'
+              ? (de ? 'Alle lokal gespeicherten Szenarien werden unwiderruflich entfernt.' : 'All locally saved scenarios will be permanently removed.')
+              : (de ? 'Alle aktuellen Eingaben werden auf die deutschen Standardwerte zurückgesetzt.' : 'All current inputs will be reset to the German defaults.')}
+          </p>
+          <div className="modal-actions">
+            <Button variant="default" onClick={() => setConfirmAction(null)}>
+              {de ? 'Abbrechen' : 'Cancel'}
+            </Button>
+            <Button variant="filled" color={confirmAction === 'clearSaved' ? 'red' : 'brand'} onClick={executeConfirmedAction}>
+              {confirmAction === 'clearSaved' ? (de ? 'Löschen' : 'Delete') : (de ? 'Zurücksetzen' : 'Reset')}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        opened={errorMsg !== null}
+        onClose={() => setErrorMsg(null)}
+        title={de ? 'Fehler' : 'Error'}
+        transitionProps={{ duration: 0 }}
+        centered
+      >
+        <div className="modal-stack">
+          <p style={{ margin: 0 }}>{errorMsg}</p>
+          <div className="modal-actions">
+            <Button variant="default" onClick={() => setErrorMsg(null)}>OK</Button>
+          </div>
+        </div>
+      </Modal>
     </div>
     </MantineProvider>
   );

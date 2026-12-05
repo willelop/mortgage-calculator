@@ -1,11 +1,13 @@
 import { test, expect } from '@playwright/test';
 
 /** Mobile UX guards (viewport 390×844 from playwright.config projects/devices).
- *  Regression guards for the 2025-08 phone rework:
- *  - the parameter tabs must stay on ONE horizontally scrollable line
- *    (the orphaned `.param-tabs` class bug made them wrap into 3–4 ragged rows);
+ *  Regression guards for the phone rework:
+ *  - the parameter tabs must stay on ONE horizontally scrollable line;
  *  - the Inputs/Results switch must span the full width and be sticky;
- *  - toolbar buttons collapse to icons (no label text) on phones. */
+ *  - toolbar buttons collapse to icons (no label text) on phones;
+ *  - docked bottom run bar stays single-row & compact, with expandable MC drawer;
+ *  - Options menu and HelpTip tooltips stay completely inside the viewport;
+ *  - charts and forms fit the viewport width with zero horizontal page overflow. */
 
 test.describe('mobile layout', () => {
   test.skip(({ viewport }) => !viewport || viewport.width >= 720, 'phone-only checks');
@@ -50,20 +52,50 @@ test.describe('mobile layout', () => {
     await expect(label).toBeHidden();
   });
 
-  test('run buttons are docked at the bottom and reachable', async ({ page }) => {
+  test('run buttons are docked in a compact single row and MC settings expand on tap', async ({ page }) => {
     await page.goto('/');
     const bar = page.locator('.runs-bar');
     await expect(bar).toBeVisible();
     const m = await bar.evaluate((el) => {
       const s = getComputedStyle(el);
-      return { position: s.position, bottom: el.getBoundingClientRect().bottom, viewport: window.innerHeight };
+      const r = el.getBoundingClientRect();
+      return { position: s.position, bottom: r.bottom, height: r.height, viewport: window.innerHeight };
     });
     expect(m.position).toBe('fixed');
     expect(Math.abs(m.bottom - m.viewport)).toBeLessThan(2);
+    expect(m.height).toBeLessThan(80);
+
+    // Expanding MC settings reveals runs & seed inputs cleanly inside the bar
+    await page.locator('.mc-opts-toggle').click();
+    await expect(page.locator('.mc-drawer')).toBeVisible();
   });
 
-  test('charts fit the viewport width after a run', async ({ page }) => {
+  test('Options menu and HelpTip tooltips stay within the viewport', async ({ page }) => {
     await page.goto('/');
+    // HelpTip on Global tab (short label near left edge)
+    await page.locator('.help-mark').first().click();
+    const tipBox = await page.locator('.help-tip.open .help-tooltip').boundingBox();
+    expect(tipBox).toBeTruthy();
+    expect(tipBox!.x).toBeGreaterThanOrEqual(0);
+    expect(tipBox!.x + tipBox!.width).toBeLessThanOrEqual(390);
+    expect(tipBox!.y + tipBox!.height).toBeLessThanOrEqual(844);
+    await page.keyboard.press('Escape');
+
+    // Options popover sheet
+    await page.getByRole('button', { name: /Options/ }).click();
+    const panelBox = await page.locator('.opt-panel').boundingBox();
+    expect(panelBox).toBeTruthy();
+    expect(panelBox!.x).toBeGreaterThanOrEqual(0);
+    expect(panelBox!.x + panelBox!.width).toBeLessThanOrEqual(390);
+    await page.locator('.opt-close').click();
+    await expect(page.locator('.opt-panel')).toBeHidden();
+  });
+
+  test('charts and form fit the viewport width without horizontal overflow', async ({ page }) => {
+    await page.goto('/');
+    const formScrollW = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(formScrollW, 'inputs view must not overflow horizontally').toBeLessThanOrEqual(391);
+
     // deterministic run → auto-switch to Results → lazy Plotly chunk draws
     await page.locator('.runs-bar button').first().click();
     await page.waitForSelector('.results');

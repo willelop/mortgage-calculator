@@ -49,7 +49,7 @@ export function Plot({ data, layout, height = 380, ariaLabel, ariaDescription }:
     const el = ref.current;
     if (!el || el.clientWidth <= 0) return; // hidden — the ResizeObserver re-calls us when visible
     const c = chartColors();
-    const base = {
+    const base: Record<string, unknown> = {
       paper_bgcolor: 'rgba(0,0,0,0)',
       plot_bgcolor: 'rgba(0,0,0,0)',
       font: { color: c.font, size: compact ? 10 : 12 },
@@ -58,12 +58,30 @@ export function Plot({ data, layout, height = 380, ariaLabel, ariaDescription }:
     };
     const themed: Record<string, unknown> = { ...base, ...layout };
     // merge (not replace) per-chart axis options so the compact defaults survive
-    themed.xaxis = { ...base.xaxis, ...(layout.xaxis as Record<string, unknown> | undefined) };
-    themed.yaxis = { ...base.yaxis, ...(layout.yaxis as Record<string, unknown> | undefined) };
-    // phones: tighter margins regardless of the chart's desktop margin
-    if (compact) themed.margin = { l: 46, r: 12, t: 10, b: 38 };
+    themed.xaxis = { ...(base.xaxis as Record<string, unknown>), ...(layout.xaxis as Record<string, unknown> | undefined) };
+    themed.yaxis = { ...(base.yaxis as Record<string, unknown>), ...(layout.yaxis as Record<string, unknown> | undefined) };
+    if (compact) {
+      // Disable drag-to-zoom on touch screens so vertical page scrolling isn't hijacked by Plotly.
+      themed.dragmode = false;
+      const hasLegend = Boolean(layout.legend);
+      if (hasLegend) {
+        themed.legend = {
+          ...(layout.legend as Record<string, unknown>),
+          orientation: 'h',
+          y: 1.02,
+          yanchor: 'bottom',
+          x: 0,
+          xanchor: 'left',
+        };
+      }
+      // phones: tighter margins regardless of the chart's desktop margin
+      themed.margin = { l: 46, r: 12, t: hasLegend ? 36 : 12, b: 38 };
+    }
+    const config = compact
+      ? { responsive: true, displayModeBar: false, scrollZoom: false, doubleClick: false }
+      : { responsive: true, displayModeBar: false };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    plotly.react(el, data as any[], themed as any, { responsive: true, displayModeBar: false });
+    plotly.react(el, data as any[], themed as any, config);
   }, [data, layout, key, compact]);
 
   // load the (cached) module once, then render
