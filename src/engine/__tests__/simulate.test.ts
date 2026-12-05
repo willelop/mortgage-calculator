@@ -149,57 +149,60 @@ describe('runScenario — smoke & invariants', () => {
   });
 });
 
-describe('equity_source — which holdings fund the down payment', () => {
-  /** Rent branch with no monthly cash flows, so only returns move the portfolio. */
+describe('dp_from_stocks / dp_from_bonds — custom down-payment origin', () => {
+  /** A scenario where the buy branch keeps an invested remainder (equity far
+   *  above price + costs) and no monthly cash flows distort the comparison. */
   const isolated = () => {
     const s = defaultState();
     s.values.rent_cold = 0;
     s.values.nebenkosten_monthly = 0;
     s.values.rent_upfront_costs = 0;
-    // buy branch costless & fully equity-funded → no freed-cash difference
-    s.values.equity = 5_000_000;
+    s.values.property_price = 100_000; // cheap purchase → big invested remainder
+    s.values.equity = 500_000;
     for (const k of ['grunderwerbsteuer_rate', 'notary_rate', 'grundbuch_rate', 'makler_rate', 'renovation_budget', 'grundsteuer_annual', 'building_insurance_annual', 'hausgeld_annual', 'maintenance_rate', 'energy_upkeep']) {
       s.values[k] = 0;
       if (s.on[k] !== undefined) s.on[k] = false;
     }
     return s;
   };
+  const last = (r: ReturnType<typeof runScenario>, k: 'nwBuy' | 'nwRent' | 'rentPortfolio') =>
+    r[k][r[k].length - 1];
 
-  it('mode 0 (default) grows the rent portfolio exactly at the capital blend', () => {
+  it('amounts of 0 (default) keep the pro-rata portfolio mix', () => {
     const s = isolated();
     const rDefault = runScenario(s);
-    s.values.equity_source = 0;
-    const r0 = runScenario(s);
-    expect(rDefault.rentPortfolio[rDefault.rentPortfolio.length - 1])
-      .toBeCloseTo(r0.rentPortfolio[r0.rentPortfolio.length - 1], 6);
+    // an explicit pro-rata split (40k/15k holdings → 72.7 % stocks) must agree
+    s.values.dp_from_stocks = Math.round(500_000 * (40_000 / 55_000));
+    s.values.dp_from_bonds = 500_000 - s.values.dp_from_stocks;
+    const rExplicit = runScenario(s);
+    expect(last(rExplicit, 'nwBuy')).toBeCloseTo(last(rDefault, 'nwBuy'), 0);
+    expect(last(rExplicit, 'nwRent')).toBeCloseTo(last(rDefault, 'nwRent'), 0);
   });
 
-  it('mode 1 (stocks first) beats the mixed default when stocks outperform', () => {
+  it('stocks-funded down payment raises the invested remainder vs bonds-funded', () => {
     const s = isolated();
-    const r0 = runScenario(s);
-    s.values.equity_source = 1;
-    const r1 = runScenario(s);
-    expect(r1.rentPortfolio[r1.rentPortfolio.length - 1])
-      .toBeGreaterThan(r0.rentPortfolio[r0.rentPortfolio.length - 1]);
+    s.values.dp_from_stocks = 500_000;
+    const rStocks = runScenario(s);
+    s.values.dp_from_stocks = 0;
+    s.values.dp_from_bonds = 500_000;
+    const rBonds = runScenario(s);
+    expect(last(rStocks, 'nwBuy')).toBeGreaterThan(last(rBonds, 'nwBuy'));
   });
 
-  it('mode 2 (bonds first) yields less than stocks first and than the mixed default', () => {
+  it('the renting branch is unchanged by the split (the pool earns its own mix)', () => {
     const s = isolated();
-    const r0 = runScenario(s);
-    s.values.equity_source = 2;
-    const r2 = runScenario(s);
-    s.values.equity_source = 1;
-    const r1 = runScenario(s);
-    const last = (r: ReturnType<typeof runScenario>) => r.rentPortfolio[r.rentPortfolio.length - 1];
-    expect(last(r2)).toBeLessThan(last(r1));
-    expect(last(r2)).toBeLessThan(last(r0));
+    const rDefault = runScenario(s);
+    s.values.dp_from_stocks = 40_000;
+    s.values.dp_from_bonds = 15_000;
+    const rCustom = runScenario(s);
+    expect(last(rCustom, 'rentPortfolio')).toBeCloseTo(last(rDefault, 'rentPortfolio'), 4);
   });
 
-  it('does not affect the buying branch (the property return dominates)', () => {
+  it('amounts are clamped to the holdings and the equity', () => {
     const s = isolated();
-    const r0 = runScenario(s);
-    s.values.equity_source = 1;
-    const r1 = runScenario(s);
-    expect(r1.nwBuy[r1.nwBuy.length - 1]).toBeCloseTo(r0.nwBuy[r0.nwBuy.length - 1], 6);
+    s.values.dp_from_stocks = 900_000; // > capital_stocks (40k) and > equity
+    s.values.dp_from_bonds = 900_000;  // > capital_bonds (15k)
+    const res = runScenario(s); // must not throw or produce NaN
+    expect(Number.isFinite(last(res, 'nwBuy'))).toBe(true);
   });
 });

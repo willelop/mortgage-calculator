@@ -223,9 +223,13 @@ const DE_LABELS: Record<string, { label?: string; help?: string }> = {
     label: 'Volatilität — Anleihen (σ)',
     help: 'Jährliche Standardabweichung für die Monte-Carlo-Simulation.',
   },
-  equity_source: {
-    label: 'Eigenkapital entnommen aus',
-    help: 'Aus welchen Beständen das Eigenkapital (Kaufbeitrag) beim Kaufen kommt: anteilig aus Aktien und Anleihen wie in deinem aktuellen Depot (Standard), zuerst aus Aktien (Anleihen bleiben angelegt) oder zuerst aus Anleihen. Mietend bleibt das Eigenkapital in denselben Beständen liegen — dort erzielt es seine Rendite, daher bestimmt diese Einstellung auch die Rendite des Eigenkapital-Anteils im Miet-Zweig.',
+  dp_from_stocks: {
+    label: 'Aktien-Anteil der Anzahlung',
+    help: 'Wie viel deiner Aktien-Bestände für die Anzahlung reserviert ist. Mietend bleibt dieses Geld einfach in Aktien angelegt. Beim Kaufen wird es verkauft, um den Kauf zu finanzieren; ein ungenutzter Anzahlungs-Rest wird mit dieser Mischung angelegt. Lasse beide Beträge bei 0, um die Aufteilung anteilig aus deiner Depot-Mischung abzuleiten.',
+  },
+  dp_from_bonds: {
+    label: 'Anleihe/Tagesgeld-Anteil der Anzahlung',
+    help: 'Wie viel deiner Anleihen/Tagesgeld-Bestände für die Anzahlung reserviert ist. Mietend bleibt dieses Geld einfach in Anleihen angelegt. Beim Kaufen wird es verkauft, um den Kauf zu finanzieren; ein ungenutzter Anzahlungs-Rest wird mit dieser Mischung angelegt. Lasse beide Beträge bei 0, um die Aufteilung anteilig aus deiner Depot-Mischung abzuleiten.',
   },
   freed_cash_invested: {
     label: 'Gesparte Differenz mietend anlegen',
@@ -284,9 +288,6 @@ const DE_LABELS: Record<string, { label?: string; help?: string }> = {
 const SELECT_OPTION_DE: Record<string, string> = {
   'tilgung_mode:0': 'Anfangstilgung (% p. a.)',
   'tilgung_mode:1': 'Monatsrate (€/Monat)',
-  'equity_source:0': 'Anteilig wie das Depot',
-  'equity_source:1': 'Zuerst aus Aktien, dann Anleihen',
-  'equity_source:2': 'Zuerst aus Anleihen, dann Aktien',
   'tilgung_shape:0': 'Annuität (konstante Rate)',
   'tilgung_shape:1': 'Linear (konstante Tilgung)',
   'tilgung_shape:2': 'Tilgungsfreijahre',

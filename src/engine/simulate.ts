@@ -181,12 +181,21 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
   const totalCapital = capStocks + capBonds;
   const wStocks = totalCapital > 0 ? capStocks / totalCapital : 1;
 
-  // Which holdings fund the down payment (equity_source)? While renting, the
-  // down payment stays in those assets: the equity share of the capital pool
-  // earns the funded asset's return, the rest keeps the capital blend.
-  // Mode 0 (pro-rata, same mix) is exactly the previous behavior.
-  const eqMode = Math.round(v('equity_source') ?? 0);
-  const eqFrac = totalCapital > 0 ? Math.min(Math.max(equity, 0), totalCapital) / totalCapital : 0;
+  // Custom down-payment origin (dp_from_stocks / dp_from_bonds): which part of
+  // the holdings funds the purchase. While renting nothing is sold — the pool
+  // earns its own composition regardless, so the renting branch is unaffected.
+  // When buying, any *unused* down-payment remainder stays invested in its
+  // origin assets: wDp is the stock weight of that remainder. Both amounts 0 →
+  // pro-rata from the portfolio mix (exactly the previous behavior).
+  const dpStocks = v('dp_from_stocks');
+  const dpBonds = v('dp_from_bonds');
+  const customDp = dpStocks > 0 || dpBonds > 0;
+  let wDp = wStocks;
+  if (customDp) {
+    const eqS = Math.min(Math.max(dpStocks, 0), Math.min(capStocks, equity));
+    const eqB = Math.min(Math.max(dpBonds, 0), Math.min(capBonds, Math.max(0, equity - eqS)));
+    wDp = eqS + eqB > 0 ? eqS / (eqS + eqB) : wStocks;
+  }
 
   const muStocks = v('expected_return_stocks') / 100;
   const muBonds = v('expected_return_bonds') / 100;
@@ -205,7 +214,7 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
   const freedCash = sw('freed_cash_invested');
 
   // per-year scratch context shared with the month loop below
-  const yctx = { rentCostM: 0, recurringM: 0, rBlendM: 0, rRentM: 0, kaution: kaution0 };
+  const yctx = { rentCostM: 0, recurringM: 0, rBlendM: 0, rDpM: 0, kaution: kaution0 };
 
   /** Deposit or withdraw from a portfolio so the investor's pocket changes by d. */
   const flow = (p: Portfolio, d: number): void => {
@@ -283,9 +292,8 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
       const rStocksM = Math.pow(1 + annualStockRet, 1 / 12) - 1;
       const rBondsM = Math.pow(1 + annualBondRet, 1 / 12) - 1;
       const rBlendM = wStocks * rStocksM + (1 - wStocks) * rBondsM;
-      // rent-branch blend: the down-payment share earns its funded asset's return
-      const rEqM = eqMode === 1 ? rStocksM : eqMode === 2 ? rBondsM : rBlendM;
-      const rRentM = eqFrac * rEqM + (1 - eqFrac) * rBlendM;
+      // invested down-payment remainder (buy branch) grows at its origin mix
+      const rDpM = wDp * rStocksM + (1 - wDp) * rBondsM;
 
       const rentColdY = num(state, 'rent_cold') * rentIdx;
       const nebenkostenY = num(state, 'nebenkosten_monthly') * costIdx;
@@ -325,7 +333,7 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
       yctx.rentCostM = rentColdY + nebenkostenY;
       yctx.recurringM = recurringMonthly;
       yctx.rBlendM = rBlendM;
-      yctx.rRentM = rRentM;
+      yctx.rDpM = rDpM;
       yctx.kaution = kaution;
 
       // year-start portfolio values — the Vorabpauschale base for this year,
@@ -334,8 +342,8 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
 
       // run 12 months
       for (let mm = m; mm < m + 12 && mm < months; mm++) {
-        growMonth(buyPortfolio, yctx.rBlendM);
-        growMonth(rentPortfolio, yctx.rRentM);
+        growMonth(buyPortfolio, yctx.rDpM);
+        growMonth(rentPortfolio, yctx.rBlendM);
 
         const ownCostM = mortgage.payment[mm] + yctx.recurringM;
         const rentCostM = yctx.rentCostM;

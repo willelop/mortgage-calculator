@@ -55,13 +55,14 @@ describe('state-io — share codes (roadmap 3b)', () => {
     expect(decodeState('z.!!!not-base64!!!')).toBeNull();
   });
 
-  it('a payload saved before equity_source existed decodes to the default (0)', () => {
-    // hand-built payload without the new key, as an old share link would carry
+  it('a payload saved before the dp_from_* params existed decodes to the defaults (0)', () => {
+    // hand-built payload without the new keys, as an old share link would carry
     const legacy = { v: { property_price: 600_000, fixed_rate: 3.8 }, o: {}, m: {} };
     const blob = btoa(JSON.stringify(legacy)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     const back = decodeState(blob);
     expect(back).toBeTruthy();
     expect(back!.values.property_price).toBe(600_000);
-    expect(back!.values.equity_source).toBe(0); // default: pro-rata funding
+    expect(back!.values.dp_from_stocks).toBe(0); // default: pro-rata split
+    expect(back!.values.dp_from_bonds).toBe(0);
   });
 });
