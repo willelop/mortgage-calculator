@@ -22,11 +22,109 @@ import {
   autosaveState, loadAutosave,
 } from './engine/state-io';
 
+const STR = {
+  de: {
+    sharedLoaded: 'Geteiltes Szenario geladen.',
+    restored: 'Letzte Sitzung wiederhergestellt.',
+    newVersion: '🔄 Neue Version installiert — bitte neu laden.',
+    mcFailed: 'Monte Carlo fehlgeschlagen: ',
+    copied: 'Link in die Zwischenablage kopiert.',
+    myScenario: 'Mein Szenario',
+    savedToast: (name: string) => `Szenario „${name}“ gespeichert.`,
+    loadedToast: (name: string) => `Szenario „${name}“ geladen.`,
+    clearedToast: 'Gespeicherte Szenarien gelöscht.',
+    resetToast: 'Auf Standardwerte zurückgesetzt.',
+    h1: 'Mieten oder Kaufen — Immobilienrechner',
+    germany: 'Deutschland',
+    subtitle: 'Deterministische + Monte-Carlo-Analyse. Alle Daten bleiben in deinem Browser.',
+    mainAreaAria: 'Hauptbereich',
+    inputsTab: '✏️ Eingaben',
+    resultsTab: '📊 Ergebnisse',
+    assumptionsTitle: 'Modellannahmen & Grenzen',
+    comparedWith: 'Vergleich mit',
+    endComparison: 'Vergleich beenden',
+    footer: '100 % client-seitig, mit KI generiert (Mistral Vibe) — bereit für GitHub Pages. Keine Daten verlassen deinen Browser.',
+    saveModalTitle: 'Szenario lokal speichern',
+    scenarioName: 'Szenario-Name',
+    cancel: 'Abbrechen',
+    save: 'Speichern',
+    savedList: 'Gespeicherte Szenarien:',
+    deleteAria: (name: string) => `${name} löschen`,
+    shareTitle: 'Link teilen',
+    sharedLinkAria: 'Geteilter Link',
+    close: 'Schließen',
+    clearConfirmTitle: 'Gespeicherte Szenarien löschen?',
+    resetConfirmTitle: 'Auf Standardwerte zurücksetzen?',
+    clearConfirmBody: 'Alle lokal gespeicherten Szenarien werden unwiderruflich entfernt.',
+    resetConfirmBody: 'Alle aktuellen Eingaben werden auf die deutschen Standardwerte zurückgesetzt.',
+    delete: 'Löschen',
+    reset: 'Zurücksetzen',
+    errorTitle: 'Fehler',
+    assumptions: (
+      <>
+        <li>Der Vermögensvergleich setzt in beiden Zweigen denselben Verzicht voraus; die gesamte monatliche Kostendifferenz zwischen Kaufen und Mieten wird mietend angelegt (oder entnommen).</li>
+        <li>Die Anlagesteuern modellieren Abgeltungsteuer mit Teilfreistellung und Sparerpauschbetrag bei Entnahme/Verkauf; die Vorabpauschale wird jährlich erhoben (abschaltbar).</li>
+        <li>Kursgewinne der selbstgenutzten Immobilie sind nach der 10-Jahres-Frist des § 23 EStG steuerfrei (abschaltbar).</li>
+        <li>Keine Einkommensteuer-Effekte (z. B. keine Abschreibung, keine steuerliche Absetzbarkeit — nur Selbstnutzung).</li>
+        <li>Details zu jeder Annahme stehen in den Parameter-Tooltips des Formulars.</li>
+      </>
+    ),
+  },
+  en: {
+    sharedLoaded: 'Shared scenario loaded.',
+    restored: 'Restored your last session.',
+    newVersion: '🔄 New version installed — please reload.',
+    mcFailed: 'Monte Carlo failed: ',
+    copied: 'Link copied to clipboard.',
+    myScenario: 'My scenario',
+    savedToast: (name: string) => `Saved scenario "${name}".`,
+    loadedToast: (name: string) => `Loaded "${name}".`,
+    clearedToast: 'Saved scenarios cleared.',
+    resetToast: 'Reset to defaults.',
+    h1: 'Buy vs. Rent — Mortgage Calculator',
+    germany: 'Germany',
+    subtitle: 'Deterministic + Monte-Carlo analysis. All data stays in your browser.',
+    mainAreaAria: 'Main area',
+    inputsTab: '✏️ Inputs',
+    resultsTab: '📊 Results',
+    assumptionsTitle: 'Model assumptions & limits',
+    comparedWith: 'Compared with',
+    endComparison: 'End comparison',
+    footer: '100 % client-side, generated with AI (Mistral Vibe) — GitHub Pages-ready. No data leaves your browser.',
+    saveModalTitle: 'Save scenario locally',
+    scenarioName: 'Scenario name',
+    cancel: 'Cancel',
+    save: 'Save',
+    savedList: 'Saved scenarios:',
+    deleteAria: (name: string) => `Delete ${name}`,
+    shareTitle: 'Share link',
+    sharedLinkAria: 'Shared link',
+    close: 'Close',
+    clearConfirmTitle: 'Delete all saved scenarios?',
+    resetConfirmTitle: 'Reset to defaults?',
+    clearConfirmBody: 'All locally saved scenarios will be permanently removed.',
+    resetConfirmBody: 'All current inputs will be reset to the German defaults.',
+    delete: 'Delete',
+    reset: 'Reset',
+    errorTitle: 'Error',
+    assumptions: (
+      <>
+        <li>Net worth comparison assumes both branches have the same income; the entire difference in monthly cost of buying vs. renting is invested (or withdrawn) in the renting branch.</li>
+        <li>Investment taxes model Abgeltungsteuer with Teilfreistellung and Sparerpauschbetrag at withdrawal/liquidation; the Vorabpauschale is levied annually (toggleable).</li>
+        <li>Owner-occupied property capital gains are tax-free after §23 EStG&apos;s 10-year holding period (toggleable).</li>
+        <li>No income tax effects (e.g. no depreciation, no tax deductibility — self-use only).</li>
+        <li>Check the parameter tooltips in the form for details on each assumption.</li>
+      </>
+    ),
+  },
+} as const;
+
 export default function App(): JSX.Element {
   const restoredRef = useRef(false);
   const [theme, setTheme] = useState<Theme>(() => initialTheme());
   const lang = useLang();
   const de = lang === 'de';
+  const t = STR[lang];
 
   const toggleTheme = useCallback(() => {
     const next: Theme = theme === 'dark' ? 'light' : 'dark';
@@ -95,7 +193,7 @@ export default function App(): JSX.Element {
         setState(s);
         setNominal(runScenario(s));
         setSens(sensitivityAnalysis(s));
-        showToast(de ? 'Geteiltes Szenario geladen.' : 'Shared scenario loaded.');
+        showToast(t.sharedLoaded);
       }
     });
     return () => { alive = false; };
@@ -107,7 +205,7 @@ export default function App(): JSX.Element {
   useEffect(() => {
     if (mountedOnce) return;
     setMountedOnce(true);
-    if (restoredRef.current) showToast(de ? 'Letzte Sitzung wiederhergestellt.' : 'Restored your last session.');
+    if (restoredRef.current) showToast(t.restored);
   }, [mountedOnce, showToast, de]);
 
   // PWA service worker (roadmap 4d): production only, never under automation
@@ -125,9 +223,7 @@ export default function App(): JSX.Element {
     const onControllerChange = () => {
       if (alive && hadController && !notified) {
         notified = true;
-        showToast(
-          de ? '🔄 Neue Version installiert — bitte neu laden.' : '🔄 New version installed — please reload.',
-        );
+        showToast(t.newVersion);
       }
     };
     navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
@@ -167,7 +263,7 @@ export default function App(): JSX.Element {
       }
       if (msg.type === 'error') {
         if (msg.error && msg.error !== 'cancelled') {
-          setErrorMsg(`${msg.error.includes('Monte Carlo failed') ? msg.error : de ? 'Monte Carlo fehlgeschlagen: ' + msg.error : 'Monte Carlo failed: ' + msg.error}`);
+          setErrorMsg(`${msg.error.includes('Monte Carlo failed') ? msg.error : t.mcFailed + msg.error}`);
         }
         setMcProgress(null);
         setRunning(null);
@@ -276,7 +372,7 @@ export default function App(): JSX.Element {
     const url = await toShareUrlAsync(state);
     try {
       await navigator.clipboard.writeText(url);
-      showToast(de ? 'Link in die Zwischenablage kopiert.' : 'Link copied to clipboard.');
+      showToast(t.copied);
     } catch {
       setShareUrlModal(url);
     }
@@ -302,7 +398,7 @@ export default function App(): JSX.Element {
   const openSaveModal = () => {
     const suggested = preset.startsWith('__local:')
       ? preset.slice(8)
-      : preset || (de ? 'Mein Szenario' : 'My scenario');
+      : preset || t.myScenario;
     setSaveNameDraft(suggested);
     setSavedNames(localStorageNames());
     setSaveModalOpen(true);
@@ -316,7 +412,7 @@ export default function App(): JSX.Element {
     setSavedNames(localStorageNames());
     setPreset(`__local:${name}`);
     setSaveModalOpen(false);
-    showToast(de ? `Szenario „${name}“ gespeichert.` : `Saved scenario "${name}".`);
+    showToast(t.savedToast(name));
   };
 
   const deleteSavedOne = (name: string) => {
@@ -333,7 +429,7 @@ export default function App(): JSX.Element {
       setNominal(runScenario(s));
       setSens(sensitivityAnalysis(s));
       setMc(null);
-      showToast(de ? `Szenario „${name}“ geladen.` : `Loaded "${name}".`);
+      showToast(t.loadedToast(name));
     }
   };
 
@@ -343,7 +439,7 @@ export default function App(): JSX.Element {
       setSavedNames([]);
       if (preset.startsWith('__local:')) setPreset('');
       setCompareName(null);
-      showToast(de ? 'Gespeicherte Szenarien gelöscht.' : 'Saved scenarios cleared.');
+      showToast(t.clearedToast);
     } else if (confirmAction === 'reset') {
       const next = defaultState();
       setState(next);
@@ -351,7 +447,7 @@ export default function App(): JSX.Element {
       setNominal(runScenario(next));
       setSens(sensitivityAnalysis(next));
       setMc(null);
-      showToast(de ? 'Auf Standardwerte zurückgesetzt.' : 'Reset to defaults.');
+      showToast(t.resetToast);
     }
     setConfirmAction(null);
   };
@@ -375,11 +471,9 @@ export default function App(): JSX.Element {
         <div className="brand">
           <Logo />
           <div>
-            <h1>{de ? 'Mieten oder Kaufen — Immobilienrechner' : 'Buy vs. Rent — Mortgage Calculator'} <span className="de">({de ? 'Deutschland' : 'Germany'})</span></h1>
+            <h1>{t.h1} <span className="de">({t.germany})</span></h1>
             <p className="subtitle">
-              {de
-                ? 'Deterministische + Monte-Carlo-Analyse. Alle Daten bleiben in deinem Browser.'
-                : 'Deterministic + Monte-Carlo analysis. All data stays in your browser.'}
+              {t.subtitle}
             </p>
           </div>
         </div>
@@ -426,14 +520,14 @@ export default function App(): JSX.Element {
 
       <div className="main-tabs">
         <SegmentedControl
-          aria-label={de ? 'Hauptbereich' : 'Main area'}
+          aria-label={t.mainAreaAria}
           fullWidth
           size="md"
           value={mainTab}
           onChange={(v) => setMainTab(v as 'inputs' | 'results')}
           data={[
-            { value: 'inputs', label: de ? '✏️ Eingaben' : '✏️ Inputs' },
-            { value: 'results', label: de ? '📊 Ergebnisse' : '📊 Results' },
+            { value: 'inputs', label: t.inputsTab },
+            { value: 'results', label: t.resultsTab },
           ]}
         />
       </div>
@@ -446,34 +540,18 @@ export default function App(): JSX.Element {
         <div className="col-results" hidden={mainTab !== 'results'}>
           <Results nominal={nominal} mc={mc} sens={sens} inflationPct={num(state, 'inflation')} />
           <section className="card assumptions">
-            <h2>{de ? 'Modellannahmen & Grenzen' : 'Model assumptions & limits'}</h2>
+            <h2>{t.assumptionsTitle}</h2>
             <ul>
-              {de ? (
-                <>
-                  <li>Der Vermögensvergleich setzt in beiden Zweigen denselben Verzicht voraus; die gesamte monatliche Kostendifferenz zwischen Kaufen und Mieten wird mietend angelegt (oder entnommen).</li>
-                  <li>Die Anlagesteuern modellieren Abgeltungsteuer mit Teilfreistellung und Sparerpauschbetrag bei Entnahme/Verkauf; die Vorabpauschale wird jährlich erhoben (abschaltbar).</li>
-                  <li>Kursgewinne der selbstgenutzten Immobilie sind nach der 10-Jahres-Frist des § 23 EStG steuerfrei (abschaltbar).</li>
-                  <li>Keine Einkommensteuer-Effekte (z. B. keine Abschreibung, keine steuerliche Absetzbarkeit — nur Selbstnutzung).</li>
-                  <li>Details zu jeder Annahme stehen in den Parameter-Tooltips des Formulars.</li>
-                </>
-              ) : (
-                <>
-                  <li>Net worth comparison assumes both branches have the same income; the entire difference in monthly cost of buying vs. renting is invested (or withdrawn) in the renting branch.</li>
-                  <li>Investment taxes model Abgeltungsteuer with Teilfreistellung and Sparerpauschbetrag at withdrawal/liquidation; the Vorabpauschale is levied annually (toggleable).</li>
-                  <li>Owner-occupied property capital gains are tax-free after §23 EStG&apos;s 10-year holding period (toggleable).</li>
-                  <li>No income tax effects (e.g. no depreciation, no tax deductibility — self-use only).</li>
-                  <li>Check the parameter tooltips in the form for details on each assumption.</li>
-                </>
-              )}
+              {t.assumptions}
             </ul>
           </section>
         </div>
         {compareName && compareResult && (
           <div className="col-results col-compare">
             <div className="compare-head">
-              <strong>⚖ {de ? 'Vergleich mit' : 'Compared with'}: {compareName}</strong>
+              <strong>⚖ {t.comparedWith}: {compareName}</strong>
               <Button variant="default" size="xs" onClick={() => setCompareName(null)}>
-                ✕ {de ? 'Vergleich beenden' : 'End comparison'}
+                ✕ {t.endComparison}
               </Button>
             </div>
             <Results nominal={compareResult} mc={null} sens={null} inflationPct={num(state, 'inflation')} />
@@ -482,35 +560,35 @@ export default function App(): JSX.Element {
       </main>
 
       <footer>
-        <span>{de ? '100 % client-seitig, mit KI generiert (Mistral Vibe) — bereit für GitHub Pages. Keine Daten verlassen deinen Browser.' : '100 % client-side, generated with AI (Mistral Vibe) — GitHub Pages-ready. No data leaves your browser.'}</span>
+        <span>{t.footer}</span>
       </footer>
 
       <Modal
         opened={saveModalOpen}
         onClose={() => setSaveModalOpen(false)}
-        title={de ? 'Szenario lokal speichern' : 'Save scenario locally'}
+        title={t.saveModalTitle}
         transitionProps={{ duration: 0 }}
         centered
       >
         <form onSubmit={confirmSaveScenario} className="modal-stack">
           <TextInput
-            label={de ? 'Szenario-Name' : 'Scenario name'}
+            label={t.scenarioName}
             value={saveNameDraft}
             onChange={(e) => setSaveNameDraft(e.currentTarget.value)}
             data-autofocus
           />
           <div className="modal-actions">
             <Button variant="default" onClick={() => setSaveModalOpen(false)}>
-              {de ? 'Abbrechen' : 'Cancel'}
+              {t.cancel}
             </Button>
             <Button type="submit" variant="filled" color="brand" disabled={!saveNameDraft.trim()}>
-              {de ? 'Speichern' : 'Save'}
+              {t.save}
             </Button>
           </div>
         </form>
         {savedNames.length > 0 && (
           <div className="saved-list">
-            <p className="muted">{de ? 'Gespeicherte Szenarien:' : 'Saved scenarios:'}</p>
+            <p className="muted">{t.savedList}</p>
             {savedNames.map((n) => (
               <div key={n} className="saved-item">
                 <button
@@ -529,7 +607,7 @@ export default function App(): JSX.Element {
                   variant="light"
                   color="red"
                   onClick={() => deleteSavedOne(n)}
-                  aria-label={de ? `${n} löschen` : `Delete ${n}`}
+                  aria-label={t.deleteAria(n)}
                 >
                   🗑
                 </Button>
@@ -542,7 +620,7 @@ export default function App(): JSX.Element {
       <Modal
         opened={shareUrlModal !== null}
         onClose={() => setShareUrlModal(null)}
-        title={de ? 'Link teilen' : 'Share link'}
+        title={t.shareTitle}
         transitionProps={{ duration: 0 }}
         centered
       >
@@ -551,11 +629,11 @@ export default function App(): JSX.Element {
             readOnly
             value={shareUrlModal ?? ''}
             onFocus={(e) => e.currentTarget.select()}
-            aria-label={de ? 'Geteilter Link' : 'Shared link'}
+            aria-label={t.sharedLinkAria}
           />
           <div className="modal-actions">
             <Button variant="default" onClick={() => setShareUrlModal(null)}>
-              {de ? 'Schließen' : 'Close'}
+              {t.close}
             </Button>
           </div>
         </div>
@@ -565,25 +643,21 @@ export default function App(): JSX.Element {
         opened={confirmAction !== null}
         onClose={() => setConfirmAction(null)}
         title={
-          confirmAction === 'clearSaved'
-            ? (de ? 'Gespeicherte Szenarien löschen?' : 'Delete all saved scenarios?')
-            : (de ? 'Auf Standardwerte zurücksetzen?' : 'Reset to defaults?')
+          confirmAction === 'clearSaved' ? t.clearConfirmTitle : t.resetConfirmTitle
         }
         transitionProps={{ duration: 0 }}
         centered
       >
         <div className="modal-stack">
           <p className="muted" style={{ margin: 0 }}>
-            {confirmAction === 'clearSaved'
-              ? (de ? 'Alle lokal gespeicherten Szenarien werden unwiderruflich entfernt.' : 'All locally saved scenarios will be permanently removed.')
-              : (de ? 'Alle aktuellen Eingaben werden auf die deutschen Standardwerte zurückgesetzt.' : 'All current inputs will be reset to the German defaults.')}
+            {confirmAction === 'clearSaved' ? t.clearConfirmBody : t.resetConfirmBody}
           </p>
           <div className="modal-actions">
             <Button variant="default" onClick={() => setConfirmAction(null)}>
-              {de ? 'Abbrechen' : 'Cancel'}
+              {t.cancel}
             </Button>
             <Button variant="filled" color={confirmAction === 'clearSaved' ? 'red' : 'brand'} onClick={executeConfirmedAction}>
-              {confirmAction === 'clearSaved' ? (de ? 'Löschen' : 'Delete') : (de ? 'Zurücksetzen' : 'Reset')}
+              {confirmAction === 'clearSaved' ? t.delete : t.reset}
             </Button>
           </div>
         </div>
@@ -592,7 +666,7 @@ export default function App(): JSX.Element {
       <Modal
         opened={errorMsg !== null}
         onClose={() => setErrorMsg(null)}
-        title={de ? 'Fehler' : 'Error'}
+        title={t.errorTitle}
         transitionProps={{ duration: 0 }}
         centered
       >
