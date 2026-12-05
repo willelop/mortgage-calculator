@@ -174,6 +174,46 @@ export default function App(): JSX.Element {
   useEffect(() => {
     try { window.localStorage.setItem('buyvsrent.formView', formView); } catch { /* ignore */ }
   }, [formView]);
+
+  // roadmap 2f: keys the user has edited at least once (dot guidance on the
+  // essentials card), plus a "has run" flag that retires the first-run hint
+  const [touched, setTouched] = useState<Set<string>>(() => {
+    try { return new Set(JSON.parse(window.localStorage.getItem('buyvsrent.touched') ?? '[]')); }
+    catch { return new Set(); }
+  });
+  const touchedRef = useRef(touched);
+  const [hasRun, setHasRun] = useState(() => {
+    try { return window.localStorage.getItem('buyvsrent.ran') === '1'; }
+    catch { return false; }
+  });
+
+  const markTouched = useCallback((keys: string[]) => {
+    const merged = new Set(touchedRef.current);
+    for (const k of keys) merged.add(k);
+    touchedRef.current = merged;
+    setTouched(merged);
+    try { window.localStorage.setItem('buyvsrent.touched', JSON.stringify([...merged])); }
+    catch { /* ignore */ }
+  }, []);
+
+  // param edits flow through here so changed value keys get marked touched
+  const handleParamChange = useCallback((next: ParamState) => {
+    const prev = stateRef.current;
+    const changed = Object.keys(next.values).filter((k) => prev.values[k] !== next.values[k]);
+    if (changed.length > 0) markTouched(changed);
+    setState(next);
+  }, [markTouched]);
+
+  const clearTouched = useCallback(() => {
+    touchedRef.current = new Set();
+    setTouched(new Set());
+    try { window.localStorage.removeItem('buyvsrent.touched'); } catch { /* ignore */ }
+  }, []);
+
+  const markRan = useCallback(() => {
+    setHasRun(true);
+    try { window.localStorage.setItem('buyvsrent.ran', '1'); } catch { /* ignore */ }
+  }, []);
   // scenario comparison (roadmap 4c): name of a saved scenario shown side by side
   const [compareName, setCompareName] = useState<string | null>(null);
 
@@ -369,7 +409,10 @@ export default function App(): JSX.Element {
 
   // the single ▶ Run action (roadmap 2e): deterministic always, MC on top when
   // the ± Randomness toggle is on (both paths recompute nominal + sensitivity)
-  const run = useCallback(() => (mcOn ? runMc() : runNominal()), [mcOn, runMc, runNominal]);
+  const run = useCallback(() => {
+    markRan(); // retires the first-run hint (roadmap 2f)
+    if (mcOn) runMc(); else runNominal();
+  }, [mcOn, runMc, runNominal, markRan]);
 
   const cancelMc = useCallback(() => {
     workerRef.current?.terminate();
@@ -467,6 +510,7 @@ export default function App(): JSX.Element {
       const next = defaultState();
       setState(next);
       setPreset('');
+      clearTouched(); // fresh start: the needed-dots come back (roadmap 2f)
       setNominal(runScenario(next));
       setSens(sensitivityAnalysis(next));
       setMc(null);
@@ -561,9 +605,11 @@ export default function App(): JSX.Element {
         <div className="col-params" hidden={mainTab !== 'inputs'}>
           <EssentialsForm
             state={state}
-            onChange={setState}
+            onChange={handleParamChange}
             hidden={formView !== 'essentials'}
             onShowAll={() => setFormView('full')}
+            touched={formView === 'essentials' && !hasRun ? touched : undefined}
+            showFirstRunHint={!hasRun}
           />
           <div hidden={formView !== 'full'} data-testid="full-form">
             <Button
@@ -574,7 +620,7 @@ export default function App(): JSX.Element {
             >
               ← {t.showEssentialsOnly}
             </Button>
-            <ParamForm state={state} onChange={setState} />
+            <ParamForm state={state} onChange={handleParamChange} />
           </div>
         </div>
         <div className="col-results" hidden={mainTab !== 'results'}>

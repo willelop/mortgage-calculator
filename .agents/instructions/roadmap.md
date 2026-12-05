@@ -295,7 +295,7 @@ enrolled count in the details summary updates; tests + e2e green; the
 deterministic-only behavior is byte-identical to today (results test
 unchanged); MC-with-toggle flow covered by a unit test; e2e green.
 
-### 2f. Guidance & emptiness states (small, last)
+### 2f. Guidance & emptiness states (small, last) — **Done 2026-12: `buyvsrent.touched` needed-dots on essentials rows, `buyvsrent.ran` retires the first-run hint, both cleared/set in App**
 
 **Steps:**
 

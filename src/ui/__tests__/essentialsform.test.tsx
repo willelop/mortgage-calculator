@@ -92,4 +92,42 @@ describe('EssentialsForm (roadmap 2b)', () => {
     fireEvent.click(screen.getByTestId('show-all-inputs'));
     expect(shown).toBe(true);
   });
+
+  it('shows needed-dots only on untouched keys (roadmap 2f)', () => {
+    const { container } = render(
+      <MantineProvider>
+        <EssentialsForm
+          state={defaultState()}
+          onChange={() => {}}
+          onShowAll={() => {}}
+          touched={new Set(['property_price'])}
+        />
+      </MantineProvider>,
+    );
+    const boxes = Array.from(container.querySelectorAll('.param-box'));
+    expect(boxes.length).toBeGreaterThanOrEqual(9);
+    const dots = container.querySelectorAll('.needed-dot');
+    // exactly the rows except property_price carry a dot
+    expect(dots.length).toBe(boxes.length - 1);
+    const priceBox = boxes.find((b) => b.textContent?.includes('Property price'))!;
+    expect(priceBox.querySelector('.needed-dot')).toBeNull();
+  });
+
+  it('shows the first-run hint only while asked to (roadmap 2f)', () => {
+    render(
+      <MantineProvider>
+        <EssentialsForm state={defaultState()} onChange={() => {}} onShowAll={() => {}} showFirstRunHint />
+      </MantineProvider>,
+    );
+    expect(screen.getByTestId('first-run-hint').textContent).toContain('▶ Run');
+  });
+
+  it('hides the first-run hint after a run has happened', () => {
+    render(
+      <MantineProvider>
+        <EssentialsForm state={defaultState()} onChange={() => {}} onShowAll={() => {}} showFirstRunHint={false} />
+      </MantineProvider>,
+    );
+    expect(screen.queryByTestId('first-run-hint')).toBeNull();
+  });
 });

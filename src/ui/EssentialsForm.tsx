@@ -22,9 +22,16 @@ interface Props {
   /** false => the card is hidden (full form shown); stays mounted either way */
   hidden?: boolean;
   onShowAll: () => void;
+  /** keys the user has edited at least once (roadmap 2f): rows without one
+   *  show the subtle "needed" dot */
+  touched?: Set<string>;
+  /** first-run hint under the card; hidden once any run has happened */
+  showFirstRunHint?: boolean;
 }
 
-export function EssentialsForm({ state, onChange, hidden, onShowAll }: Props): JSX.Element {
+export function EssentialsForm({
+  state, onChange, hidden, onShowAll, touched, showFirstRunHint,
+}: Props): JSX.Element {
   const lang = useLang();
   const set = makeSetter(state, onChange);
   const [compact, setCompact] = useState(
@@ -57,8 +64,16 @@ export function EssentialsForm({ state, onChange, hidden, onShowAll }: Props): J
           set={set}
           isOn={paramIsOn(state, d)}
           compact={compact}
+          neededDot={touched ? !touched.has(d.key) : undefined}
         />
       ))}
+      {showFirstRunHint && (
+        <p className="muted essentials-first-hint" data-testid="first-run-hint">
+          {lang === 'de'
+            ? 'Fülle die 9 Werte aus und drücke ▶ Starten. Alles andere hat sinnvolle Standardwerte.'
+            : 'Fill the 9 values, then press ▶ Run. Everything else has sensible defaults.'}
+        </p>
+      )}
       <Button
         className="essentials-show-all"
         variant="subtle"

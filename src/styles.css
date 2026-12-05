@@ -311,6 +311,18 @@ select:focus, input[type='number']:focus {
 .essentials h2 { margin: 0 0 4px; font-size: 1.05rem; }
 .essentials-hint { margin: 0 0 12px; font-size: 0.85rem; }
 .essentials .essentials-show-all { margin-top: 12px; }
+/* "not yet touched" marker on essentials rows (roadmap 2f) */
+.needed-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--info); opacity: 0.85;
+  flex: 0 0 auto;
+}
+.essentials-first-hint {
+  margin: 14px 0 0;
+  font-size: 0.85rem;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
 
 /* --- parameter boxes ------------------------------------------------------------------------ */
 

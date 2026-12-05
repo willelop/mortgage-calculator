@@ -158,11 +158,13 @@ export function McEditor({
 
 /** Parameter box: just the value (dimmed while its feature is disabled).
  *  With `withMc`, mcable rows get the 🎲 enrollment chip and expand the
- *  distribution editor below when enrolled (roadmap 2d). */
+ *  distribution editor below when enrolled (roadmap 2d). `neededDot` renders
+ *  the subtle "not yet touched" marker of the essentials card (roadmap 2f). */
 export function ValueBox({
-  def, state, set, isOn, compact, withMc,
+  def, state, set, isOn, compact, withMc, neededDot,
 }: {
-  def: ParamDef; state: ParamState; set: Setter; isOn: boolean; compact: boolean; withMc?: boolean;
+  def: ParamDef; state: ParamState; set: Setter; isOn: boolean; compact: boolean;
+  withMc?: boolean; neededDot?: boolean;
 }): JSX.Element {
   const lang = useLang();
   const label = labelOf(def, lang);
@@ -176,6 +178,7 @@ export function ValueBox({
       below={showMc && mcOn ? <McEditor def={def} state={state} set={set} /> : null}
     >
       <div className="param-label">
+        {neededDot && <span className="needed-dot" aria-hidden />}
         <ParamLabelBits
           def={def}
           lang={lang}
