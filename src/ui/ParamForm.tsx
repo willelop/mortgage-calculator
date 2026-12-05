@@ -2,35 +2,19 @@ import React, { useEffect, useState } from 'react';
 import { Tabs } from '@mantine/core';
 import {
   PARAM_DEFS, MAIN_GROUPS, FORM_GROUPS, defVisible, paramIsOn,
-  Group, FormTab, ParamDef, ParamState, McSpec, Dist, formGroupLabel, labelOf,
+  Group, FormTab, ParamDef, ParamState, formGroupLabel,
 } from '../engine/params';
 import { useLang } from '../i18n';
-import { ParamLabelBits, ParamRow, unitOf } from './ParamRow';
-import { ValueBox, NumericInput, makeSetter, type Setter } from './ValueBox';
+import { ValueBox, makeSetter, type Setter } from './ValueBox';
 
 interface Props {
   state: ParamState;
   onChange: (next: ParamState) => void;
 }
 
-const DIST_LABELS: Record<Dist, string> = {
-  lognormal: 'Lognormal',
-  normal: 'Normal',
-  uniform: 'Uniform',
-  triangular: 'Triangular',
-};
-
-const DIST_LABELS_DE: Record<Dist, string> = {
-  lognormal: 'Lognormal',
-  normal: 'Normal',
-  uniform: 'Gleichverteilt',
-  triangular: 'Dreieck',
-};
-
-/** A tab is a consolidated FORM_GROUPS entry; the Monte-Carlo section is
- *  appended until roadmap 2d moves enrollment inline. */
-type Section = FormTab | 'mc';
-const SECTIONS: Section[] = [...FORM_GROUPS.map((f) => f.key), 'mc'];
+/** One tab per FORM_GROUPS entry (roadmap 2c); Monte-Carlo enrollment lives
+ *  inline on every mcable row (roadmap 2d). */
+const SECTIONS: FormTab[] = FORM_GROUPS.map((f) => f.key);
 
 export function ParamForm({ state, onChange }: Props): JSX.Element {
   const lang = useLang();
@@ -46,62 +30,43 @@ export function ParamForm({ state, onChange }: Props): JSX.Element {
 
   const set: Setter = makeSetter(state, onChange);
 
-  const [tab, setTab] = useState<Section>(SECTIONS[0]);
+  const [tab, setTab] = useState<FormTab>(SECTIONS[0]);
 
   const visible = (d: ParamDef) => defVisible(d, state.values);
   const isOn = (d: ParamDef) => paramIsOn(state, d);
 
   const groupDefs = (g: Group) =>
     PARAM_DEFS.filter((d) => d.group === g && d.kind !== 'switch' && visible(d));
-  const tabDefs = (s: Section): ParamDef[] =>
-    s === 'mc'
-      ? []
-      : (FORM_GROUPS.find((f) => f.key === s)?.groups ?? []).flatMap((g) => groupDefs(g));
+  const tabDefs = (s: FormTab): ParamDef[] =>
+    (FORM_GROUPS.find((f) => f.key === s)?.groups ?? []).flatMap((g) => groupDefs(g));
   const mcDefs = () =>
     MAIN_GROUPS.flatMap((g) =>
       PARAM_DEFS.filter((d) => d.group === g && d.mcable && visible(d)),
     );
-  const enrolled = () => mcDefs().filter((d) => state.mc[d.key]?.enabled ?? false).length;
+  const enrolledCount = mcDefs().filter((d) => state.mc[d.key]?.enabled ?? false).length;
 
-  /** Tab titles: the MC section is not a FormTab, so title it here. */
-  const tabTitle = (s: Section) => (s === 'mc' ? 'Monte Carlo' : formGroupLabel(s, lang));
+  const tabTitle = (s: FormTab) => formGroupLabel(s, lang);
 
-  const sectionBody = (s: Section): JSX.Element =>
-    s === 'mc' ? (
-      <>
-        <p className="muted tab-hint">
-          {lang === 'de'
-            ? 'Wähle, welche Werte zufällig simuliert werden. Jede aktivierte Zeile übernimmt ihren nominalen (medianen) Wert aus den Gruppen-Tabs; darunter stehen die Korrelationen zwischen den Zufallsschocks.'
-            : 'Choose which values are simulated randomly. Each enrolled row takes its nominal (median) value from the group tabs; below are the correlations between the random shocks.'}
-        </p>
-        {PARAM_DEFS.filter((d) => d.group === 'correlations' && visible(d)).map((d) => (
-          <ValueBox key={d.key} def={d} state={state} set={set} isOn={true} compact={compact} />
-        ))}
-        {mcDefs().map((d) => (
-          <McRow key={d.key} def={d} state={state} set={set} />
-        ))}
-      </>
-    ) : (
-      <>
-        {tabDefs(s).map((d) => (
-          <ValueBox key={d.key} def={d} state={state} set={set} isOn={isOn(d)} compact={compact} />
-        ))}
-      </>
-    );
+  // randomness card: auto-open when the first row is enrolled, never
+  // force-closed over the user's manual collapse
+  const [detailsOpen, setDetailsOpen] = useState(enrolledCount > 0);
+  useEffect(() => {
+    if (enrolledCount > 0) setDetailsOpen(true);
+  }, [enrolledCount]);
 
   return (
     <div className="param-form">
       <Tabs
         className="param-tabs"
         value={tab}
-        onChange={(v) => setTab((v ?? SECTIONS[0]) as Section)}
+        onChange={(v) => setTab((v ?? SECTIONS[0]) as FormTab)}
         keepMounted
       >
         <Tabs.List
           aria-label={lang === 'de' ? 'Parameterbereiche' : 'Parameter sections'}
         >
           {SECTIONS.map((s) => (
-            <Tabs.Tab key={s} value={s} leftSection={s === 'mc' ? '🎲' : FORM_GROUPS.find((f) => f.key === s)?.icon}>
+            <Tabs.Tab key={s} value={s} leftSection={FORM_GROUPS.find((f) => f.key === s)?.icon}>
               {tabTitle(s)}
             </Tabs.Tab>
           ))}
@@ -110,10 +75,11 @@ export function ParamForm({ state, onChange }: Props): JSX.Element {
 
       <p className="muted tab-hint">
         {lang === 'de' ? (
-          <>Die Tabs enthalten die <strong>Werte</strong> — ein deaktiviertes Merkmal wird gedimmt, und du schaltest Merkmale im <strong>⚙️ Optionen</strong>-Menü in der Kopfzeile ein oder aus.</>
+          <>Die Tabs enthalten die <strong>Werte</strong> — ein deaktiviertes Merkmal wird gedimmt, und du schaltest Merkmale im <strong>⚙️ Optionen</strong>-Menü in der Kopfzeile ein oder aus. Mit dem <strong>🎲 MC</strong>-Knöpfchen variiert ein Wert in der Monte-Carlo-Simulation.</>
         ) : (
           <>The tabs hold the <strong>values</strong> — a disabled feature is dimmed, and you
-          switch features on or off in the <strong>⚙️ Options</strong> menu in the top bar.</>
+          switch features on or off in the <strong>⚙️ Options</strong> menu in the top bar.
+          The <strong>🎲 MC</strong> chip makes a value vary randomly in the Monte Carlo.</>
         )}
       </p>
 
@@ -126,74 +92,30 @@ export function ParamForm({ state, onChange }: Props): JSX.Element {
           data-testid={`tab-panel-${s}`}
           style={{ display: tab === s ? undefined : 'none' }}
         >
-          {sectionBody(s)}
+          {tabDefs(s).map((d) => (
+            <ValueBox key={d.key} def={d} state={state} set={set} isOn={isOn(d)} compact={compact} withMc />
+          ))}
         </div>
       ))}
+
+      {/* correlations between the random shocks (roadmap 2d) */}
+      <details
+        className="mc-details"
+        data-testid="mc-details"
+        open={detailsOpen}
+        onToggle={(e) => setDetailsOpen((e.target as HTMLDetailsElement).open)}
+      >
+        <summary>
+          🎲 {lang === 'de'
+            ? `Zufallsannahmen: ${enrolledCount} von ${mcDefs().length} Parametern variiert`
+            : `Randomness: ${enrolledCount} of ${mcDefs().length} parameters enrolled`}
+        </summary>
+        <div className="mc-details-body">
+          {PARAM_DEFS.filter((d) => d.group === 'correlations' && visible(d)).map((d) => (
+            <ValueBox key={d.key} def={d} state={state} set={set} isOn={true} compact={compact} />
+          ))}
+        </div>
+      </details>
     </div>
   );
 }
-
-/** Monte-Carlo row: enroll checkbox; the nominal value comes from its group tab. */
-function McRow({ def, state, set }: { def: ParamDef; state: ParamState; set: Setter }): JSX.Element {
-  const lang = useLang();
-  const label = labelOf(def, lang);
-  const spec = state.mc[def.key];
-  const mcOn = spec?.enabled ?? false;
-  const cls = ['param-box', mcOn ? 'mc-on' : ''].join(' ');
-  return (
-    <ParamRow
-      className={cls}
-      below={mcOn && spec && (
-        <div className="param-mc">
-          <select
-            value={spec.dist}
-            onChange={(e) => set(def.key, { mc: { ...spec, dist: e.target.value as Dist } })}
-            aria-label={lang === 'de' ? `Verteilung für ${label}` : `Distribution for ${label}`}
-          >
-            {(Object.keys(DIST_LABELS) as Dist[]).map((dist) => (
-              <option key={dist} value={dist}>
-                {(lang === 'de' ? DIST_LABELS_DE : DIST_LABELS)[dist]}
-              </option>
-            ))}
-          </select>
-          <label>
-            <span className="unit">min</span>
-            <NumericInput
-              value={spec.min}
-              step={def.step ?? 1}
-              onValue={(v) => set(def.key, { mc: { ...spec, min: v } })}
-            />
-          </label>
-          <label>
-            <span className="unit">max</span>
-            <NumericInput
-              value={spec.max}
-              step={def.step ?? 1}
-              onValue={(v) => set(def.key, { mc: { ...spec, max: v } })}
-            />
-          </label>
-        </div>
-      )}
-    >
-      <div className="param-label">
-        <ParamLabelBits
-          def={def}
-          lang={lang}
-          leading={
-            <input
-              type="checkbox"
-              className="toggle"
-              checked={mcOn}
-              onChange={(e) => spec && set(def.key, { mc: { ...spec, enabled: e.target.checked } })}
-              aria-label={lang === 'de' ? `${label} in die Monte-Carlo-Simulation aufnehmen` : `Enroll ${label} in Monte Carlo`}
-            />
-          }
-        />
-      </div>
-      <div className="param-input">
-        <span className="unit">nominal: {state.values[def.key]} {unitOf(def.kind, lang)}</span>
-      </div>
-    </ParamRow>
-  );
-}
-

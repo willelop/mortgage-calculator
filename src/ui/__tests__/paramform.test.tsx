@@ -41,15 +41,15 @@ function Harness({ initial, onState }: { initial: ParamState; onState?: (s: Para
 }
 
 describe('tabbed ParamForm', () => {
-  it('has one tab per FORM_GROUPS entry plus Monte Carlo, first tab active by default', () => {
+  it('has one tab per FORM_GROUPS entry, first tab active by default', () => {
     const { container } = render(<MantineProvider><ParamForm state={defaultState()} onChange={() => {}} /></MantineProvider>);
     const tabs = screen.getAllByRole('tab');
-    expect(tabs.length).toBe(5);
+    expect(tabs.length).toBe(4);
     expect((tabs[0].textContent ?? '').includes('Property & costs')).toBe(true);
     expect(tabs[0].getAttribute('aria-selected')).toBe('true');
-    expect((tabs[tabs.length - 1].textContent ?? '').includes('Monte Carlo')).toBe(true);
+    expect((tabs[tabs.length - 1].textContent ?? '').includes('Investing')).toBe(true);
     // all panels stay mounted; inactive ones are hidden
-    expect(container.querySelectorAll('[role="tabpanel"]').length).toBe(5);
+    expect(container.querySelectorAll('[role="tabpanel"]').length).toBe(4);
   });
 
   it('the union of tab params covers all non-correlation, non-switch params', () => {
@@ -84,21 +84,19 @@ describe('tabbed ParamForm', () => {
     expect(screen.getByDisplayValue('30')).toBeTruthy();
   });
 
-  it('Monte-Carlo tab enrolls a parameter and expands distribution + min/max', () => {
+  it('MC enrollment is inline via the row chip and auto-opens the correlations card', () => {
     const { container } = render(<Harness initial={defaultState()} />);
-    const panelOf = () => getByTestId(container, 'tab-panel-mc');
-    const isDisplayed = (el: HTMLElement) => getComputedStyle(el).display !== 'none';
-    // all panels mounted; the MC one starts hidden
-    expect(isDisplayed(panelOf())).toBe(false);
-    fireEvent.click(screen.getByRole('tab', { name: /Monte Carlo/ }));
-    const panel = panelOf();
-    expect(isDisplayed(panel)).toBe(true);
-    // correlations are editable here (their boxes are present with a number input)
-    const corr = within(panel).getAllByText('ρ(stocks, property)')[0].closest('.param-box') as HTMLElement;
+    const details = () => getByTestId(container, 'mc-details') as HTMLDetailsElement;
+    // no tab-panel-mc exists anymore (roadmap 2d)
+    expect(container.querySelector('[data-testid="tab-panel-mc"]')).toBeNull();
+    // correlations card starts collapsed
+    expect(details().open).toBe(false);
+    // correlations stay editable inside the card
+    const corr = within(details()).getAllByText('ρ(stocks, property)')[0].closest('.param-box') as HTMLElement;
     expect(corr.querySelector('input[type="number"]')).toBeTruthy();
-    // enroll the stocks return (mcable)
-    expect(panel.querySelector('.param-mc select')).toBeNull();
-    fireEvent.click(within(panel).getByLabelText(/Enroll Expected return — stocks in Monte Carlo/));
+    // enroll the stocks return (mcable) from its own tab row
+    fireEvent.click(screen.getByRole('tab', { name: /Investing/ }));
+    fireEvent.click(screen.getByLabelText(/Enroll Expected return — stocks in Monte Carlo/));
     const mc = container.querySelector('.param-mc') as HTMLElement;
     expect(mc).toBeTruthy();
     expect((mc.querySelector('select') as HTMLSelectElement).value).toBe('lognormal');
@@ -106,6 +104,9 @@ describe('tabbed ParamForm', () => {
     const nums = Array.from(mc.querySelectorAll('input[type="number"]')).map((i) => (i as HTMLInputElement).value);
     expect(nums.length).toBe(2);
     expect(nums.map(Number)).toEqual([5.95, 8.05]);
+    // the correlations card auto-opened and the summary count updated
+    expect(details().open).toBe(true);
+    expect(details().textContent).toContain('1 of');
   });
 });
 

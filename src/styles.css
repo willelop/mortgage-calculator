@@ -390,6 +390,24 @@ select:focus, input[type='number']:focus {
   border-color: var(--info);
 }
 html[data-theme='dark'] .param-box:has(.mc-toggle input:checked) .mc-toggle { color: #0e1114; }
+/* the pill carries the state visually — keep the native checkbox out of sight */
+.mc-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+
+/* correlations card under the tabs (roadmap 2d) */
+.mc-details {
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin-top: 14px;
+}
+.mc-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: var(--info);
+  user-select: none;
+}
+.mc-details-body { padding-top: 8px; }
 
 .param-mc {
   display: flex;

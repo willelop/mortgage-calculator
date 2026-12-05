@@ -250,7 +250,7 @@ patterns against EssentialsForm); autosave round-trip unaffected.
 (unit test: union of tab params = all non-correlation params); tests +
 e2e green.
 
-### 2d. Monte Carlo inline (kill the MC tab)
+### 2d. Monte Carlo inline (kill the MC tab) — **Done 2026-12: 🎲 chip on every mcable row (ValueBox `withMc`), correlations in auto-opening `mc-details` card, `tab-panel-mc` removed**
 
 **Steps:**
 

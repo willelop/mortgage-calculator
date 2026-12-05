@@ -1,13 +1,27 @@
 import React, { useState } from 'react';
 import { Slider } from '@mantine/core';
 import {
-  ParamDef, ParamState, McSpec, labelOf, helpOf, selectOptionLabel,
+  ParamDef, ParamState, McSpec, Dist, labelOf, helpOf, selectOptionLabel,
 } from '../engine/params';
 import { useLang } from '../i18n';
 import { ParamLabelBits, ParamRow, unitOf } from './ParamRow';
 
 /** Shape of the per-key patch applied by the shared setter. */
 export type Setter = (key: string, patch: Partial<{ value: number; on: boolean; mc: McSpec }>) => void;
+
+const DIST_LABELS: Record<Dist, string> = {
+  lognormal: 'Lognormal',
+  normal: 'Normal',
+  uniform: 'Uniform',
+  triangular: 'Triangular',
+};
+
+const DIST_LABELS_DE: Record<Dist, string> = {
+  lognormal: 'Lognormal',
+  normal: 'Normal',
+  uniform: 'Gleichverteilt',
+  triangular: 'Dreieck',
+};
 
 /** Immutable setter factory shared by ParamForm and EssentialsForm. */
 export function makeSetter(state: ParamState, onChange: (next: ParamState) => void): Setter {
@@ -76,23 +90,97 @@ export function NumericInput({
   );
 }
 
-/** Parameter box: just the value (dimmed while its feature is disabled). */
-export function ValueBox({
-  def, state, set, isOn, compact,
+/** 🎲 pill that enrolls a parameter into the Monte Carlo (roadmap 2d). */
+export function McChip({
+  def, state, set,
 }: {
-  def: ParamDef; state: ParamState; set: Setter; isOn: boolean; compact: boolean;
+  def: ParamDef; state: ParamState; set: Setter;
+}): JSX.Element {
+  const lang = useLang();
+  const label = labelOf(def, lang);
+  const spec = state.mc[def.key];
+  const mcOn = spec?.enabled ?? false;
+  return (
+    <label className="mc-toggle" title={lang === 'de' ? 'In der Monte-Carlo-Simulation zufällig variieren' : 'Vary randomly in the Monte Carlo simulation'}>
+      <input
+        type="checkbox"
+        checked={mcOn}
+        onChange={(e) => spec && set(def.key, { mc: { ...spec, enabled: e.target.checked } })}
+        aria-label={lang === 'de' ? `${label} in die Monte-Carlo-Simulation aufnehmen` : `Enroll ${label} in Monte Carlo`}
+      />
+      🎲 MC
+    </label>
+  );
+}
+
+/** The distribution/min/max editor shown below an enrolled row. */
+export function McEditor({
+  def, state, set,
+}: {
+  def: ParamDef; state: ParamState; set: Setter;
+}): JSX.Element {
+  const lang = useLang();
+  const label = labelOf(def, lang);
+  const spec = state.mc[def.key];
+  if (!spec) return <></>;
+  return (
+    <div className="param-mc">
+      <select
+        value={spec.dist}
+        onChange={(e) => set(def.key, { mc: { ...spec, dist: e.target.value as Dist } })}
+        aria-label={lang === 'de' ? `Verteilung für ${label}` : `Distribution for ${label}`}
+      >
+        {(Object.keys(DIST_LABELS) as Dist[]).map((dist) => (
+          <option key={dist} value={dist}>
+            {(lang === 'de' ? DIST_LABELS_DE : DIST_LABELS)[dist]}
+          </option>
+        ))}
+      </select>
+      <label>
+        <span className="unit">min</span>
+        <NumericInput
+          value={spec.min}
+          step={def.step ?? 1}
+          onValue={(v) => set(def.key, { mc: { ...spec, min: v } })}
+        />
+      </label>
+      <label>
+        <span className="unit">max</span>
+        <NumericInput
+          value={spec.max}
+          step={def.step ?? 1}
+          onValue={(v) => set(def.key, { mc: { ...spec, max: v } })}
+        />
+      </label>
+    </div>
+  );
+}
+
+/** Parameter box: just the value (dimmed while its feature is disabled).
+ *  With `withMc`, mcable rows get the 🎲 enrollment chip and expand the
+ *  distribution editor below when enrolled (roadmap 2d). */
+export function ValueBox({
+  def, state, set, isOn, compact, withMc,
+}: {
+  def: ParamDef; state: ParamState; set: Setter; isOn: boolean; compact: boolean; withMc?: boolean;
 }): JSX.Element {
   const lang = useLang();
   const label = labelOf(def, lang);
   const help = helpOf(def, lang);
-  const cls = ['param-box', !isOn ? 'off' : ''].join(' ');
+  const showMc = Boolean(withMc) && Boolean(def.mcable);
+  const mcOn = state.mc[def.key]?.enabled ?? false;
+  const cls = ['param-box', !isOn ? 'off' : '', showMc && mcOn ? 'mc-on' : ''].join(' ');
   return (
     <ParamRow
       className={cls}
-      below={null}
+      below={showMc && mcOn ? <McEditor def={def} state={state} set={set} /> : null}
     >
       <div className="param-label">
-        <ParamLabelBits def={def} lang={lang} />
+        <ParamLabelBits
+          def={def}
+          lang={lang}
+          leading={showMc ? <McChip def={def} state={state} set={set} /> : undefined}
+        />
       </div>
       <div className="param-input">
         {def.kind === 'select' ? (
