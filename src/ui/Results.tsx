@@ -7,6 +7,7 @@ import { fmtEur, fmtSignedEur, fmtPct } from '../format';
 import { PARAM_MAP, labelOf } from '../engine/params';
 import { useLang } from '../i18n';
 import { Plot } from './Plot';
+import { chartLayout, yearAxisTitle } from './chart-layout';
 import { downloadCsv } from './csv';
 
 interface Props {
@@ -113,13 +114,11 @@ export function Results({ nominal, mc, sens, inflationPct }: Props): JSX.Element
               line: { color: COLORS.rent, width: 3 },
             },
           ]}
-          layout={{
-            margin: { l: 70, r: 20, t: 10, b: 50 },
-            xaxis: { title: de ? 'Jahr' : 'Year' },
-            yaxis: { title: de ? `Nettovermögen (€${realTerms ? ', heutige Kaufkraft' : ''})` : `Net worth (€${realTerms ? ", today's purchasing power" : ''})`, tickformat: ',.0f' },
-            legend: { orientation: 'h' },
-            hovermode: 'x',
-          }}
+          layout={chartLayout({
+            xTitle: yearAxisTitle(lang),
+            yTitle: de ? `Nettovermögen (€${realTerms ? ', heutige Kaufkraft' : ''})` : `Net worth (€${realTerms ? ", today's purchasing power" : ''})`,
+            yTickFormat: ',.0f',
+          })}
         />
       </section>
 
@@ -151,13 +150,11 @@ export function Results({ nominal, mc, sens, inflationPct }: Props): JSX.Element
               fill: 'tozeroy',
             },
           ]}
-          layout={{
-            margin: { l: 70, r: 20, t: 10, b: 50 },
-            xaxis: { title: de ? 'Jahr' : 'Year' },
-            yaxis: { title: de ? 'Kumulierte Kosten (€)' : 'Cumulative cost (€)', tickformat: ',.0f' },
-            legend: { orientation: 'h' },
-            hovermode: 'x',
-          }}
+          layout={chartLayout({
+            xTitle: yearAxisTitle(lang),
+            yTitle: de ? 'Kumulierte Kosten (€)' : 'Cumulative cost (€)',
+            yTickFormat: ',.0f',
+          })}
         />
       </section>
 
@@ -196,14 +193,13 @@ export function Results({ nominal, mc, sens, inflationPct }: Props): JSX.Element
                 marker: { color: '#1a7f4b' },
               },
             ]}
-            layout={{
-              barmode: 'overlay',
-              opacity: 0.85,
-              margin: { l: 260, r: 20, t: 10, b: 50 },
-              xaxis: { title: de ? 'Endvermögensdifferenz, Kaufen − Mieten (€)' : 'Terminal net worth difference, buy − rent (€)', tickformat: ',.0f' },
-              yaxis: { automargin: true },
-              legend: { orientation: 'h' },
-            }}
+            layout={chartLayout({
+              xTitle: de ? 'Endvermögensdifferenz, Kaufen − Mieten (€)' : 'Terminal net worth difference, buy − rent (€)',
+              xTickFormat: ',.0f',
+              margin: { l: 260 },
+              hoverX: false,
+              extra: { barmode: 'overlay', opacity: 0.85, yaxis: { automargin: true } },
+            })}
           />
         </section>
       )}
@@ -265,12 +261,12 @@ function MonteCarloResults({
               marker: { color: '#4a6fa5' },
             },
           ]}
-          layout={{
-            margin: { l: 70, r: 20, t: 10, b: 50 },
-            xaxis: { title: de ? 'Differenz am Horizont (€)' : 'Difference at horizon (€)', tickformat: ',.0f' },
-            yaxis: { title: de ? 'Läufe' : 'Runs' },
+          layout={chartLayout({
+            xTitle: de ? 'Differenz am Horizont (€)' : 'Difference at horizon (€)',
+            xTickFormat: ',.0f',
+            yTitle: de ? 'Läufe' : 'Runs',
             bargap: 0.05,
-          }}
+          })}
         />
       </section>
 
@@ -353,13 +349,11 @@ function FanChart({
           line: { color: COLORS.rent, width: 2 },
         },
       ]}
-      layout={{
-        margin: { l: 70, r: 20, t: 10, b: 50 },
-        xaxis: { title: de ? 'Jahr' : 'Year' },
-        yaxis: { title: de ? `Nettovermögen (€${realTerms ? ', heutige Kaufkraft' : ''})` : `Net worth (€${realTerms ? ", today's purchasing power" : ''})`, tickformat: ',.0f' },
-        legend: { orientation: 'h' },
-        hovermode: 'x',
-      }}
+      layout={chartLayout({
+        xTitle: yearAxisTitle(lang),
+        yTitle: de ? `Nettovermögen (€${realTerms ? ', heutige Kaufkraft' : ''})` : `Net worth (€${realTerms ? ", today's purchasing power" : ''})`,
+        yTickFormat: ',.0f',
+      })}
     />
   );
 }
@@ -451,15 +445,15 @@ function AmortizationSection({ amort, nominal }: { amort: AmortYear[]; nominal: 
             marker: { color: AMORT_COLORS.sonder },
           },
         ]}
-        layout={{
-          barmode: 'stack',
+        layout={chartLayout({
+          xTitle: yearAxisTitle(lang),
+          yTitle: de ? 'Jahreszahlung (€/Jahr)' : 'Yearly payment (€/yr)',
+          yTickSuffix: ' €',
+          yTickFormat: ',.0f',
+          margin: { l: 60 },
           bargap: 0.2,
-          margin: { l: 60, r: 20, t: 10, b: 50 },
-          xaxis: { title: de ? 'Jahr' : 'Year' },
-          yaxis: { title: de ? 'Jahreszahlung (€/Jahr)' : 'Yearly payment (€/yr)', ticksuffix: ' €', tickformat: ',.0f' },
-          legend: { orientation: 'h' },
-          hovermode: 'x',
-        }}
+          extra: { barmode: 'stack' },
+        })}
       />
       <details className="amort-details">
         <summary>{de ? `📅 Monatsraten & Jahrestabelle zeigen (${rows.length} Zeilen)` : `📅 Show monthly rates & yearly detail table (${rows.length} rows)`}</summary>

@@ -65,6 +65,13 @@ both UIs behave byte-identically to before (smoke test unchanged).
 
 ### 1b. Chart-layout factory (kill the repeated Plotly boilerplate)
 
+(Done 2026-11: `src/ui/chart-layout.ts` — `chartLayout({xTitle, yTitle,
+xTickFormat, yTickFormat, yTickSuffix, margin, bargap, hoverX, extra})` with
+the hairline defaults (margin 70/20/10/50, horizontal legend, hovermode 'x')
+plus `yearAxisTitle(lang)`. All six Results call sites converted; the
+sensitivity chart keeps its wide left margin and no-hover via options.
+`grep margin: { l: 70` = 0. Suite 112/112 + e2e green.)
+
 Six `Plot` call sites in `Results.tsx` each repeat
 `margin: { l: 70, r: 20, t: 10, b: 50 }, xaxis: { title: 'Jahr'/'Year' },
 yaxis: { tickformat: ',.0f' }, legend: { orientation: 'h' }, hovermode: 'x'`
