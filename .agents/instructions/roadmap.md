@@ -93,6 +93,14 @@ check one chart in both themes); full gate + e2e green.
 
 ### 1c. Extract the inline DE/EN ternaries (mechanical, file by file)
 
+(Done 2026-11: all six files converted to top-of-file `STR = { de, en }`
+tables picked via `const t = STR[lang]`, function entries for interpolations,
+JSX fragments for the assumptions list. Remaining `de ?` are non-string logic
+only — locale codes, flag emoji, `labelOf` argument, `setLang`.
+`grep -c "de ?"`: Results 1, App 1, Toolbar 1, PrintOnePager 1, RunsBar 0,
+Warnings 0 (all non-string). Suite 112/112, build + e2e green. Deviation from
+the plan: shipped as three commits grouped by file coupling instead of six.)
+
 128 inline `de ? '…' : '…'` ternaries (Results 75, App 36, Toolbar 21,
 PrintOnePager 18, RunsBar 18, Warnings 6). They bury the JSX logic and make
 every string change a merge hazard.
