@@ -10,6 +10,51 @@ interface Props {
   inflationPct: number;
 }
 
+const STR = {
+  de: {
+    title: 'Entscheidungsvorlage — Kaufen oder mieten?',
+    asOf: 'Stand',
+    nominalNote: 'nominales Szenario, heutige €',
+    inflation: 'Inflation',
+    metric: 'Kennzahl',
+    value: 'Wert',
+    nwBuy: 'Nettovermögen Kaufen (Ende Horizont)',
+    nwRent: 'Nettovermögen Mieten (Ende Horizont)',
+    diff: 'Differenz (Kaufen − Mieten)',
+    breakEven: 'Break-even-Jahr',
+    notWithin: 'nicht im Horizont',
+    monthly: 'Monatliche Rate an die Bank',
+    totalInterest: 'Gesamte Zinslast',
+    transactionCosts: 'Kaufnebenkosten (einmalig)',
+    restschuld: (year: number) => `Restschuld nach Zinsbindung (Jahr ${year})`,
+    levers: 'Die drei größten Hebel',
+    parameter: 'Parameter',
+    swing: 'Schwankung des Ergebnisses',
+    foot: 'Erstellt mit dem Buy-vs-Rent-Rechner (Open Source). Alle Werte sind Modellannahmen, keine Beratung.',
+  },
+  en: {
+    title: 'Decision sheet — buy or rent?',
+    asOf: 'As of',
+    nominalNote: 'nominal scenario, today’s €',
+    inflation: 'inflation',
+    metric: 'Metric',
+    value: 'Value',
+    nwBuy: 'Net worth — buy (end of horizon)',
+    nwRent: 'Net worth — rent (end of horizon)',
+    diff: 'Difference (buy − rent)',
+    breakEven: 'Break-even year',
+    notWithin: 'not within horizon',
+    monthly: 'Monthly payment to the bank',
+    totalInterest: 'Total mortgage interest',
+    transactionCosts: 'Transaction costs (one-off)',
+    restschuld: (year: number) => `Restschuld after fixed period (year ${year})`,
+    levers: 'The three biggest levers',
+    parameter: 'Parameter',
+    swing: 'Outcome swing',
+    foot: 'Created with the buy-vs-rent calculator (open source). All values are model assumptions, not advice.',
+  },
+} as const;
+
 /**
  * Entscheidungsvorlage (roadmap 4a): a print-only one-pager. Hidden on
  * screen; under `@media print` it is prepended to the printed output so a
@@ -19,6 +64,7 @@ interface Props {
 export function PrintOnePager({ nominal, sens, inflationPct }: Props): JSX.Element | null {
   const lang = useLang();
   const de = lang === 'de';
+  const t = STR[lang];
 
   const last = nominal.nwBuy.length - 1;
   const buy = nominal.nwBuy[last];
@@ -37,36 +83,36 @@ export function PrintOnePager({ nominal, sens, inflationPct }: Props): JSX.Eleme
   return (
     <section className="print-onepager" aria-hidden="true">
       {/* styled paragraph, not an <h1>: the page already has one and this block is print-only */}
-      <p className="pop-title">{de ? 'Entscheidungsvorlage — Kaufen oder mieten?' : 'Decision sheet — buy or rent?'}</p>
+      <p className="pop-title">{t.title}</p>
       <p className="pop-date">
-        {de ? 'Stand' : 'As of'} {new Date().toLocaleDateString(de ? 'de-DE' : 'en-GB')}
+        {t.asOf} {new Date().toLocaleDateString(de ? 'de-DE' : 'en-GB')}
         {' · '}
-        {de ? 'nominales Szenario, heutige €' : 'nominal scenario, today’s €'}
+        {t.nominalNote}
         {' · '}
-        {fmtPct(inflationPct / 100)} {de ? 'Inflation' : 'inflation'}
+        {fmtPct(inflationPct / 100)} {t.inflation}
       </p>
 
       <table>
         <thead>
           <tr>
-            <th>{de ? 'Kennzahl' : 'Metric'}</th>
-            <th>{de ? 'Wert' : 'Value'}</th>
+            <th>{t.metric}</th>
+            <th>{t.value}</th>
           </tr>
         </thead>
         <tbody>
-          <Row label={de ? 'Nettovermögen Kaufen (Ende Horizont)' : 'Net worth — buy (end of horizon)'} value={fmtEur(buy)} />
-          <Row label={de ? 'Nettovermögen Mieten (Ende Horizont)' : 'Net worth — rent (end of horizon)'} value={fmtEur(rent)} />
-          <Row label={de ? 'Differenz (Kaufen − Mieten)' : 'Difference (buy − rent)'} value={fmtSignedEur(nominal.terminalDiff)} />
+          <Row label={t.nwBuy} value={fmtEur(buy)} />
+          <Row label={t.nwRent} value={fmtEur(rent)} />
+          <Row label={t.diff} value={fmtSignedEur(nominal.terminalDiff)} />
           <Row
-            label={de ? 'Break-even-Jahr' : 'Break-even year'}
-            value={nominal.breakEvenYear !== null ? `${nominal.breakEvenYear}` : de ? 'nicht im Horizont' : 'not within horizon'}
+            label={t.breakEven}
+            value={nominal.breakEvenYear !== null ? `${nominal.breakEvenYear}` : t.notWithin}
           />
-          <Row label={de ? 'Monatliche Rate an die Bank' : 'Monthly payment to the bank'} value={fmtEur(nominal.effectiveMonthlyPayment)} />
-          <Row label={de ? 'Gesamte Zinslast' : 'Total mortgage interest'} value={fmtEur(nominal.totalInterest)} />
-          <Row label={de ? 'Kaufnebenkosten (einmalig)' : 'Transaction costs (one-off)'} value={fmtEur(nominal.transactionCosts)} />
+          <Row label={t.monthly} value={fmtEur(nominal.effectiveMonthlyPayment)} />
+          <Row label={t.totalInterest} value={fmtEur(nominal.totalInterest)} />
+          <Row label={t.transactionCosts} value={fmtEur(nominal.transactionCosts)} />
           {nominal.loanAmount > 0 && (
             <Row
-              label={de ? `Restschuld nach Zinsbindung (Jahr ${nominal.fixationYear})` : `Restschuld after fixed period (year ${nominal.fixationYear})`}
+              label={t.restschuld(nominal.fixationYear)}
               value={fmtEur(nominal.restschuldAtFixation)}
             />
           )}
@@ -75,12 +121,12 @@ export function PrintOnePager({ nominal, sens, inflationPct }: Props): JSX.Eleme
 
       {top3.length > 0 && (
         <>
-          <h2>{de ? 'Die drei größten Hebel' : 'The three biggest levers'}</h2>
+          <h2>{t.levers}</h2>
           <table>
             <thead>
               <tr>
-                <th>{de ? 'Parameter' : 'Parameter'}</th>
-                <th>{de ? 'Schwankung des Ergebnisses' : 'Outcome swing'}</th>
+                <th>{t.parameter}</th>
+                <th>{t.swing}</th>
               </tr>
             </thead>
             <tbody>
@@ -95,11 +141,7 @@ export function PrintOnePager({ nominal, sens, inflationPct }: Props): JSX.Eleme
         </>
       )}
 
-      <p className="pop-foot">
-        {de
-          ? 'Erstellt mit dem Buy-vs-Rent-Rechner (Open Source). Alle Werte sind Modellannahmen, keine Beratung.'
-          : 'Created with the buy-vs-rent calculator (open source). All values are model assumptions, not advice.'}
-      </p>
+      <p className="pop-foot">{t.foot}</p>
     </section>
   );
 }
