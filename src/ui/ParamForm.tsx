@@ -1,6 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Tabs, Slider } from '@mantine/core';
-import { PARAM_DEFS, GROUP_ORDER, iconOf, Group, ParamDef, ParamState, McSpec, Dist, groupLabel, labelOf, helpOf, selectOptionLabel } from '../engine/params';
+import {
+  PARAM_DEFS, MAIN_GROUPS, GROUP_ICONS, defVisible, paramIsOn, setParamOn,
+  iconOf, Group, ParamDef, ParamState, McSpec, Dist, groupLabel, labelOf, helpOf, selectOptionLabel,
+} from '../engine/params';
 import { useLang } from '../i18n';
 import { HelpTip } from './HelpTip';
 
@@ -29,25 +32,21 @@ const DIST_LABELS_DE: Record<Dist, string> = {
   triangular: 'Dreieck',
 };
 
-/** parameter groups shown on the main form (correlations live in Monte Carlo) */
-const MAIN_GROUPS: Group[] = GROUP_ORDER.filter((g) => g !== 'correlations');
-
-/** emoji per config tab (kept next to the group list so they stay in sync) */
-const GROUP_ICONS: Partial<Record<Group, string>> = {
-  global: '🌍',
-  purchase: '🧾',
-  mortgage: '🏦',
-  rent: '🔑',
-  invest: '📈',
-  appreciation: '🏡',
-};
-
 /** label of the Monte-Carlo section, kept out of Group for tab typing */
 type Section = Group | 'mc';
 const SECTIONS: Section[] = [...MAIN_GROUPS, 'mc'];
 
 export function ParamForm({ state, onChange }: Props): JSX.Element {
   const lang = useLang();
+  const [compact, setCompact] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 720px)').matches,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 720px)');
+    const onChangeMq = (e: MediaQueryListEvent) => setCompact(e.matches);
+    mq.addEventListener('change', onChangeMq);
+    return () => mq.removeEventListener('change', onChangeMq);
+  }, []);
 
   const set: Setter = (key, patch) => {
     const next: ParamState = {
@@ -63,9 +62,8 @@ export function ParamForm({ state, onChange }: Props): JSX.Element {
 
   const [tab, setTab] = useState<Section>(MAIN_GROUPS[0]);
 
-  const visible = (d: ParamDef) => !d.visibleWhen || d.visibleWhen(state.values);
-  const isOn = (d: ParamDef) =>
-    d.kind === 'switch' ? state.values[d.key] !== 0 : state.on[d.key] ?? d.defaultOn ?? true;
+  const visible = (d: ParamDef) => defVisible(d, state.values);
+  const isOn = (d: ParamDef) => paramIsOn(state, d);
 
   const groupDefs = (g: Group) =>
     PARAM_DEFS.filter((d) => d.group === g && d.kind !== 'switch' && visible(d));
@@ -90,7 +88,7 @@ export function ParamForm({ state, onChange }: Props): JSX.Element {
             : 'Choose which values are simulated randomly. Each enrolled row takes its nominal (median) value from the group tabs; below are the correlations between the random shocks.'}
         </p>
         {PARAM_DEFS.filter((d) => d.group === 'correlations' && visible(d)).map((d) => (
-          <ValueBox key={d.key} def={d} state={state} set={set} isOn={true} />
+          <ValueBox key={d.key} def={d} state={state} set={set} isOn={true} compact={compact} />
         ))}
         {mcDefs().map((d) => (
           <McRow key={d.key} def={d} state={state} set={set} />
@@ -99,7 +97,7 @@ export function ParamForm({ state, onChange }: Props): JSX.Element {
     ) : (
       <>
         {groupDefs(s).map((d) => (
-          <ValueBox key={d.key} def={d} state={state} set={set} isOn={isOn(d)} />
+          <ValueBox key={d.key} def={d} state={state} set={set} isOn={isOn(d)} compact={compact} />
         ))}
       </>
     );
@@ -149,8 +147,60 @@ export function ParamForm({ state, onChange }: Props): JSX.Element {
   );
 }
 
+/** Controlled numeric input that keeps an editable string draft while focused so
+ *  clearing/retyping on phone keypads never injects NaN into ParamState. */
+function NumericInput({
+  value,
+  min,
+  max,
+  step,
+  ariaLabel,
+  onValue,
+}: {
+  value: number;
+  min?: number;
+  max?: number;
+  step?: number;
+  ariaLabel?: string;
+  onValue: (next: number) => void;
+}): JSX.Element {
+  const [focused, setFocused] = useState(false);
+  const [draft, setDraft] = useState<string | null>(null);
+
+  return (
+    <input
+      type="number"
+      inputMode="decimal"
+      value={focused && draft !== null ? draft : String(value)}
+      min={min}
+      max={max}
+      step={step}
+      aria-label={ariaLabel}
+      onFocus={(e) => {
+        setFocused(true);
+        setDraft(e.currentTarget.value);
+      }}
+      onChange={(e) => {
+        const raw = e.target.value;
+        if (focused) setDraft(raw);
+        if (raw.trim() === '') return;
+        const parsed = parseFloat(raw);
+        if (Number.isFinite(parsed)) onValue(parsed);
+      }}
+      onBlur={() => {
+        setFocused(false);
+        setDraft(null);
+      }}
+    />
+  );
+}
+
 /** Parameter box: just the value (dimmed while its feature is disabled). */
-function ValueBox({ def, state, set, isOn }: { def: ParamDef; state: ParamState; set: Setter; isOn: boolean }): JSX.Element {
+function ValueBox({
+  def, state, set, isOn, compact,
+}: {
+  def: ParamDef; state: ParamState; set: Setter; isOn: boolean; compact: boolean;
+}): JSX.Element {
   const lang = useLang();
   const label = labelOf(def, lang);
   const help = helpOf(def, lang);
@@ -177,19 +227,19 @@ function ValueBox({ def, state, set, isOn }: { def: ParamDef; state: ParamState;
             </select>
           ) : (
             <>
-              <input
-                type="number"
+              <NumericInput
                 value={state.values[def.key]}
                 min={def.min}
                 max={def.max}
                 step={def.step ?? 1}
-                onChange={(e) => set(def.key, { value: parseFloat(e.target.value) })}
+                ariaLabel={label}
+                onValue={(v) => set(def.key, { value: v })}
               />
               <span className="unit">{unitOf(def.kind, lang)}</span>
               {SLIDER_PARAMS.has(def.key) && (
                 <Slider
                   className="param-slider"
-                  size="xs"
+                  size={compact ? 'md' : 'xs'}
                   radius="sm"
                   min={def.min ?? 0}
                   max={def.max ?? 100}
@@ -232,7 +282,7 @@ function McRow({ def, state, set }: { def: ParamDef; state: ParamState; set: Set
           {help && <HelpTip text={help} />}
         </div>
         <div className="param-input">
-          <span className="unit">{lang === 'de' ? 'nominal' : 'nominal'}: {state.values[def.key]} {unitOf(def.kind, lang)}</span>
+          <span className="unit">nominal: {state.values[def.key]} {unitOf(def.kind, lang)}</span>
         </div>
       </div>
       {mcOn && spec && (
@@ -250,20 +300,18 @@ function McRow({ def, state, set }: { def: ParamDef; state: ParamState; set: Set
           </select>
           <label>
             <span className="unit">min</span>
-            <input
-              type="number"
+            <NumericInput
               value={spec.min}
               step={def.step ?? 1}
-              onChange={(e) => set(def.key, { mc: { ...spec, min: parseFloat(e.target.value) } })}
+              onValue={(v) => set(def.key, { mc: { ...spec, min: v } })}
             />
           </label>
           <label>
             <span className="unit">max</span>
-            <input
-              type="number"
+            <NumericInput
               value={spec.max}
               step={def.step ?? 1}
-              onChange={(e) => set(def.key, { mc: { ...spec, max: parseFloat(e.target.value) } })}
+              onValue={(v) => set(def.key, { mc: { ...spec, max: v } })}
             />
           </label>
         </div>
@@ -288,4 +336,3 @@ function unitOf(kind: string, lang: 'de' | 'en'): string {
       return '';
   }
 }
-

@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Popover, Checkbox, Button } from '@mantine/core';
-import { PARAM_DEFS, GROUP_ORDER, iconOf, Group, ParamDef, ParamState, groupLabel, labelOf, helpOf } from '../engine/params';
+import {
+  PARAM_DEFS, MAIN_GROUPS, GROUP_ICONS, defVisible, paramIsOn, setParamOn,
+  iconOf, ParamDef, ParamState, groupLabel, labelOf, helpOf,
+} from '../engine/params';
 import { useLang } from '../i18n';
 import { HelpTip } from './HelpTip';
-
-/** parameter groups shown on the main form (correlations have no on/off) */
-const MAIN_GROUPS = GROUP_ORDER.filter((g) => g !== 'correlations');
 
 interface Props {
   state: ParamState;
@@ -20,22 +20,28 @@ export function OptionsMenu({ state, onChange }: Props): JSX.Element {
   const [open, setOpen] = useState(false);
   const lang = useLang();
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
   const defs = MAIN_GROUPS.flatMap((g) =>
     PARAM_DEFS.filter(
       (d) =>
         d.group === g &&
         (d.toggleable !== false || d.kind === 'switch') &&
-        (!d.visibleWhen || d.visibleWhen(state.values)),
+        defVisible(d, state.values),
     ),
   );
 
-  const isEnabled = (d: ParamDef) =>
-    d.kind === 'switch' ? state.values[d.key] !== 0 : state.on[d.key] ?? d.defaultOn ?? true;
+  const isEnabled = (d: ParamDef) => paramIsOn(state, d);
 
   const toggle = (d: ParamDef, checked: boolean) => {
-    if (d.kind === 'switch')
-      onChange({ ...state, values: { ...state.values, [d.key]: checked ? 1 : 0 } });
-    else onChange({ ...state, on: { ...state.on, [d.key]: checked } });
+    onChange(setParamOn(state, d, checked));
   };
 
   return (
@@ -56,12 +62,23 @@ export function OptionsMenu({ state, onChange }: Props): JSX.Element {
           <>
             <div className="opt-backdrop" onClick={() => setOpen(false)} />
             <Popover.Dropdown className="opt-panel" role="menu">
+              <div className="opt-panel-head">
+                <strong>{lang === 'de' ? '⚙️ Merkmale ein / aus' : '⚙️ Features on / off'}</strong>
+                <button
+                  type="button"
+                  className="opt-close"
+                  onClick={() => setOpen(false)}
+                  aria-label={lang === 'de' ? 'Optionen schließen' : 'Close options'}
+                >
+                  ✕
+                </button>
+              </div>
               {MAIN_GROUPS.map((g) => {
                 const gdefs = defs.filter((d) => d.group === g);
                 if (gdefs.length === 0) return null;
                 return (
                   <div key={g} className="opt-group">
-                    <h3>{groupLabel(g, lang)}</h3>
+                    <h3>{GROUP_ICONS[g]} {groupLabel(g, lang)}</h3>
                     {gdefs.map((d) => (
                       <label key={d.key} className="opt-item">
                         <Checkbox

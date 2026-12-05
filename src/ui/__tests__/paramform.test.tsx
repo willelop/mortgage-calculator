@@ -137,6 +137,19 @@ describe('OptionsMenu (feature toggles)', () => {
     // Mantine steps by def.step = 5000 → the number input now shows the new value
     expect(screen.getAllByDisplayValue('505000').length).toBeGreaterThan(0);
   });
+
+  it('clearing a numeric input does not inject NaN into ParamState', () => {
+    const last = { current: null as ParamState | null };
+    render(<Harness initial={defaultState()} onState={(s) => (last.current = s)} />);
+    const horizonInput = screen.getByLabelText('Time horizon') as HTMLInputElement;
+    fireEvent.focus(horizonInput);
+    fireEvent.change(horizonInput, { target: { value: '' } });
+    // state remains finite while draft is empty, then restores on blur
+    expect(horizonInput.value).toBe('');
+    expect(Number.isFinite(last.current?.values['horizon_years'] ?? 25)).toBe(true);
+    fireEvent.blur(horizonInput);
+    expect(horizonInput.value).toBe('25');
+  });
 });
 
 // --- helpers ----------------------------------------------------------------

@@ -88,6 +88,20 @@ export const GROUP_ORDER: Group[] = [
   'correlations',
 ];
 
+/** Groups that appear as form tabs / Options sections (correlations have no on/off UI). */
+export const MAIN_GROUPS: Group[] = GROUP_ORDER.filter((g) => g !== 'correlations');
+
+/** Emoji per group for tab bars and section headers (kept next to GROUP_LABELS so they stay in sync). */
+export const GROUP_ICONS: Record<Group, string> = {
+  global: '🌍',
+  purchase: '🧾',
+  mortgage: '🏦',
+  rent: '🔑',
+  invest: '📈',
+  appreciation: '🏡',
+  correlations: '🎲',
+};
+
 export const PARAM_DEFS: ParamDef[] = [
   // ---------- Global ----------
   { key: 'horizon_years', label: 'Time horizon', group: 'global', kind: 'count', default: 25, min: 1, max: 50, step: 1, toggleable: false, help: 'Years to simulate.' },
@@ -327,4 +341,23 @@ export function switchOn(state: ParamState, key: string): boolean {
 export function groupLabel(g: Group, lang: 'de' | 'en'): string {
   const de = groupLabelDe(g);
   return lang === 'de' && de ? de : GROUP_LABELS[g];
+}
+
+/** Whether a param's input row is visible (visibleWhen is evaluated against raw values). */
+export function defVisible(def: ParamDef, values: Record<string, number>): boolean {
+  return !def.visibleWhen || def.visibleWhen(values);
+}
+
+/** On/off state of a param: switches read values[key], toggleables read on[key] with defaultOn fallback. */
+export function paramIsOn(state: ParamState, def: ParamDef): boolean {
+  return def.kind === 'switch'
+    ? state.values[def.key] !== 0
+    : state.on[def.key] ?? def.defaultOn ?? true;
+}
+
+/** Set a param's on/off state (immutable; handles switch vs toggleable in ONE place). */
+export function setParamOn(state: ParamState, def: ParamDef, on: boolean): ParamState {
+  return def.kind === 'switch'
+    ? { ...state, values: { ...state.values, [def.key]: on ? 1 : 0 } }
+    : { ...state, on: { ...state.on, [def.key]: on } };
 }

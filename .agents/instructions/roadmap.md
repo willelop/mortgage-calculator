@@ -23,6 +23,14 @@ machine; `plan/` stays gitignored; never commit personal data.
 
 ### 1a. Centralize the param-registry helpers (prerequisite for all of Priority 2)
 
+(Done 2026-11: `MAIN_GROUPS`, `GROUP_ICONS`, `defVisible()`, `paramIsOn()`
+and `setParamOn()` in `engine/params.ts`; ParamForm/OptionsMenu local copies
+deleted; Options group headers now carry the tab emojis. 10 tests in
+`params-helpers.test.ts`; suite 112/112 + e2e green. Note: a concurrent
+working-tree batch of phone-ergonomics work was committed separately first
+(`49a8865`) so it would not be buried in this refactor; ParamForm carries its
+NumericInput part alongside this change.)
+
 The on/off logic and group metadata exist twice and have already drifted:
 
 | Duplicate | Copies | Problem |
