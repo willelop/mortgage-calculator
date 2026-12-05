@@ -20,6 +20,29 @@ const def = (key: string): ParamDef => {
   return d;
 };
 
+describe('essential tier (roadmap 2a)', () => {
+  it('marks exactly the 9 essential params', () => {
+    const essential = PARAM_DEFS.filter((d) => d.tier === 'essential').map((d) => d.key);
+    expect(essential).toEqual([
+      'horizon_years',
+      'property_price',
+      'equity',
+      'fixed_rate',
+      'fixed_years',
+      'tilgung_mode',
+      'monthly_payment',
+      'rent_cold',
+      'expected_return_stocks',
+    ]);
+  });
+
+  it('every essential param key exists in PARAM_MAP', () => {
+    for (const d of PARAM_DEFS) {
+      if (d.tier === 'essential') expect(PARAM_MAP[d.key]).toBe(d);
+    }
+  });
+});
+
 describe('group metadata', () => {
   it('MAIN_GROUPS is GROUP_ORDER without correlations', () => {
     expect(MAIN_GROUPS).toEqual(GROUP_ORDER.filter((g) => g !== 'correlations'));

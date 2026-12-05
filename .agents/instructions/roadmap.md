@@ -179,7 +179,7 @@ per sub-item; note deviations in the commit body):
 - **Randomness moves next to its value.** The MC tab dies; each enrollable
   parameter gets a 🎲 affordance on its own row. One place per concern.
 
-### 2a. `tier` field in the param registry (foundation)
+### 2a. `tier` field in the param registry (foundation) — **Done 2026-12: `tier` added, 9 params marked, exact-set unit test in `params-helpers.test.ts`**
 
 **Steps:**
 
