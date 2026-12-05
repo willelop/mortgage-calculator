@@ -149,7 +149,7 @@ describe('runScenario — smoke & invariants', () => {
   });
 });
 
-describe('equity_invest_mode — where the down payment sits while renting', () => {
+describe('equity_source — which holdings fund the down payment', () => {
   /** Rent branch with no monthly cash flows, so only returns move the portfolio. */
   const isolated = () => {
     const s = defaultState();
@@ -168,37 +168,37 @@ describe('equity_invest_mode — where the down payment sits while renting', () 
   it('mode 0 (default) grows the rent portfolio exactly at the capital blend', () => {
     const s = isolated();
     const rDefault = runScenario(s);
-    s.values.equity_invest_mode = 0;
+    s.values.equity_source = 0;
     const r0 = runScenario(s);
     expect(rDefault.rentPortfolio[rDefault.rentPortfolio.length - 1])
       .toBeCloseTo(r0.rentPortfolio[r0.rentPortfolio.length - 1], 6);
   });
 
-  it('mode 1 (100 % stocks) beats the mixed default when stocks outperform', () => {
+  it('mode 1 (stocks first) beats the mixed default when stocks outperform', () => {
     const s = isolated();
     const r0 = runScenario(s);
-    s.values.equity_invest_mode = 1;
+    s.values.equity_source = 1;
     const r1 = runScenario(s);
     expect(r1.rentPortfolio[r1.rentPortfolio.length - 1])
       .toBeGreaterThan(r0.rentPortfolio[r0.rentPortfolio.length - 1]);
   });
 
-  it('mode 3 (cash, 0 %) yields less than bonds and than the mixed default', () => {
+  it('mode 2 (bonds first) yields less than stocks first and than the mixed default', () => {
     const s = isolated();
     const r0 = runScenario(s);
-    s.values.equity_invest_mode = 2;
+    s.values.equity_source = 2;
     const r2 = runScenario(s);
-    s.values.equity_invest_mode = 3;
-    const r3 = runScenario(s);
+    s.values.equity_source = 1;
+    const r1 = runScenario(s);
     const last = (r: ReturnType<typeof runScenario>) => r.rentPortfolio[r.rentPortfolio.length - 1];
-    expect(last(r3)).toBeLessThan(last(r2));
-    expect(last(r3)).toBeLessThan(last(r0));
+    expect(last(r2)).toBeLessThan(last(r1));
+    expect(last(r2)).toBeLessThan(last(r0));
   });
 
-  it('does not affect the buying branch (equity goes into the property)', () => {
+  it('does not affect the buying branch (the property return dominates)', () => {
     const s = isolated();
     const r0 = runScenario(s);
-    s.values.equity_invest_mode = 1;
+    s.values.equity_source = 1;
     const r1 = runScenario(s);
     expect(r1.nwBuy[r1.nwBuy.length - 1]).toBeCloseTo(r0.nwBuy[r0.nwBuy.length - 1], 6);
   });

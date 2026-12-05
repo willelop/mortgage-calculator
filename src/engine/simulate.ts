@@ -181,11 +181,11 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
   const totalCapital = capStocks + capBonds;
   const wStocks = totalCapital > 0 ? capStocks / totalCapital : 1;
 
-  // Where does the down payment sit while renting (equity_invest_mode)? The
-  // equity is part of the capital pool; the chosen fraction of the pool earns
-  // its own return, the rest keeps the capital blend. Mode 0 (same mix) is
-  // exactly the previous behavior.
-  const eqMode = Math.round(v('equity_invest_mode') ?? 0);
+  // Which holdings fund the down payment (equity_source)? While renting, the
+  // down payment stays in those assets: the equity share of the capital pool
+  // earns the funded asset's return, the rest keeps the capital blend.
+  // Mode 0 (pro-rata, same mix) is exactly the previous behavior.
+  const eqMode = Math.round(v('equity_source') ?? 0);
   const eqFrac = totalCapital > 0 ? Math.min(Math.max(equity, 0), totalCapital) / totalCapital : 0;
 
   const muStocks = v('expected_return_stocks') / 100;
@@ -283,8 +283,8 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
       const rStocksM = Math.pow(1 + annualStockRet, 1 / 12) - 1;
       const rBondsM = Math.pow(1 + annualBondRet, 1 / 12) - 1;
       const rBlendM = wStocks * rStocksM + (1 - wStocks) * rBondsM;
-      // rent-branch blend: the down-payment share earns its chosen return
-      const rEqM = eqMode === 1 ? rStocksM : eqMode === 2 ? rBondsM : eqMode === 3 ? 0 : rBlendM;
+      // rent-branch blend: the down-payment share earns its funded asset's return
+      const rEqM = eqMode === 1 ? rStocksM : eqMode === 2 ? rBondsM : rBlendM;
       const rRentM = eqFrac * rEqM + (1 - eqFrac) * rBlendM;
 
       const rentColdY = num(state, 'rent_cold') * rentIdx;
