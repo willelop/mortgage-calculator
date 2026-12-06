@@ -167,8 +167,8 @@ export const PARAM_DEFS: ParamDef[] = [
   // ---------- Rent ----------
   { key: 'rent_cold', label: 'Cold rent (Kaltmiete)', group: 'rent', kind: 'mrate', default: 1650, min: 200, max: 15_000, step: 50, mcable: true, tier: 'essential', help: 'Monthly, for a comparable property.' },
   { key: 'nebenkosten_monthly', label: 'Nebenkosten / utilities', group: 'rent', kind: 'mrate', default: 250, min: 0, max: 3000, step: 25, mcable: true, help: 'Monthly warm-monthly surcharge (Heizung, Wasser…).' },
-  { key: 'rent_increase', label: 'Rent growth', group: 'rent', kind: 'pct', default: 2.0, min: 0, max: 10, step: 0.1, corr: 'inflation', mcable: true, help: 'Nominal annual rent increase.' },
-  { key: 'rent_increase_linked_to_inflation', label: 'Rent growth tracks inflation', group: 'rent', kind: 'switch', default: 0, help: 'When on, rent growth follows the inflation parameter instead.' },
+  { key: 'rent_increase', label: 'Rent growth', group: 'rent', kind: 'pct', default: 2.0, min: 0, max: 10, step: 0.1, corr: 'inflation', mcable: true, visibleWhen: (v) => Math.round(v['rent_increase_linked_to_inflation'] ?? 0) === 0, help: 'Nominal annual rent increase, applied exactly every year (fixed-rate mode). In Monte Carlo an enrolled rate is drawn once per run — uncertainty between runs, never year-to-year randomness within a run. Only shown in fixed-rate mode.' },
+  { key: 'rent_increase_linked_to_inflation', label: 'Rent growth mode', group: 'rent', kind: 'select', default: 0, toggleable: false, options: [ { value: 0, label: 'Fixed annual rate', labelDe: 'Feste Jahresrate' }, { value: 1, label: 'Linked to inflation (CPI)', labelDe: 'An Inflation gekoppelt (VPI)' } ], help: 'Fixed annual rate: rent grows by exactly the Rent growth value every year of a run; Monte Carlo may vary the rate between runs (when enrolled) but never within a run. Linked to inflation (CPI): rent follows the scenario\u2019s inflation path, including Monte-Carlo inflation shocks; the Rent growth input is then inactive.' },
   { key: 'rent_upfront_costs', label: 'Relocation costs (kitchen, deposit provision…)', group: 'rent', kind: 'eur', default: 3000, min: 0, max: 50_000, step: 500, mcable: true, help: 'One-off cost when moving into the rental.' },
 
   // ---------- Investment ----------
@@ -197,7 +197,7 @@ export const PARAM_DEFS: ParamDef[] = [
   // ---------- Correlations (MC only) ----------
   { key: 'corr_stocks_property', label: 'ρ(stocks, property)', group: 'correlations', kind: 'ratio', default: 0.3, min: -1, max: 1, step: 0.1, toggleable: false, help: 'Correlation of stock returns and property growth shocks.' },
   { key: 'corr_stocks_inflation', label: 'ρ(stocks, inflation)', group: 'correlations', kind: 'ratio', default: 0.2, min: -1, max: 1, step: 0.1, toggleable: false, help: 'Correlation between yearly stock shocks and inflation shocks in the Monte Carlo. Equity is often treated as a mild inflation hedge (0 … 0.3).' },
-  { key: 'corr_rent_inflation', label: 'ρ(rent growth, inflation)', group: 'correlations', kind: 'ratio', default: 0.9, min: -1, max: 1, step: 0.1, toggleable: false, help: 'Correlation between rent-growth shocks and inflation shocks. German rents track CPI closely, so a high positive value (≈0.9) is realistic.' },
+  { key: 'corr_rent_inflation', label: 'ρ(rent growth, inflation)', group: 'correlations', kind: 'ratio', default: 0.9, min: -1, max: 1, step: 0.1, toggleable: false, help: 'Correlation between across-run Monte-Carlo draws of the fixed rent-growth rate and of inflation (both enrolled). Not a year-to-year rent shock: in fixed-rate mode a run keeps one sampled rate for its whole horizon, and in inflation-linked mode rent follows inflation directly, so this correlation has no additional effect.' },
 ];
 
 export const PARAM_MAP: Record<string, ParamDef> = Object.fromEntries(

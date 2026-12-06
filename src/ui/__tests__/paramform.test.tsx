@@ -133,9 +133,30 @@ describe('OptionsMenu (feature toggles)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Options/ }));
     const panel = document.querySelector('.opt-panel') as HTMLElement;
-    fireEvent.click(within(panel).getByLabelText('Rent growth tracks inflation'));
+    fireEvent.click(within(panel).getByLabelText('Property growth tracks inflation'));
 
+    expect(last.current!.values['appreciation_linked_to_inflation']).toBe(1);
+  });
+
+  it('rent growth mode is a two-choice select; the rate input hides in linked mode and its value is kept', () => {
+    const last = { current: null as ParamState | null };
+    const { container } = render(<Harness initial={defaultState()} onState={(s) => (last.current = s)} />);
+
+    const rateBox = findParamBox(container, 'Rent growth');
+    expect(rateBox).toBeTruthy(); // visible in fixed-rate mode (default)
+
+    const select = screen.getByLabelText('Rent growth mode') as HTMLSelectElement;
+    expect(select.value).toBe('0');
+
+    fireEvent.change(select, { target: { value: '1' } });
     expect(last.current!.values['rent_increase_linked_to_inflation']).toBe(1);
+    expect(last.current!.values['rent_increase']).toBe(2); // value preserved, not reset
+    expect((screen.queryByLabelText('Rent growth mode') as HTMLSelectElement | null)).toBeTruthy();
+    // the rate input is now hidden (panels stay mounted, the box disappears)
+    const goneBox = Array.from(container.querySelectorAll('.param-box')).find((b) =>
+      b.textContent!.includes('Nominal annual rent increase'),
+    );
+    expect(goneBox).toBeUndefined();
   });
 
   it('disabled features are dimmed, never removed', () => {

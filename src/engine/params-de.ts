@@ -186,11 +186,11 @@ const DE_LABELS: Record<string, { label?: string; help?: string }> = {
   },
   rent_increase: {
     label: 'Mietsteigerung',
-    help: 'Nominelle Jahresmietsteigerung.',
+    help: 'Nominelle Jahresmietsteigerung, im Festmodus exakt jedes Jahr angewendet. In der Monte-Carlo-Simulation wird ein enrollierter Wert einmal pro Lauf gezogen — Unsicherheit zwischen Läufen, nie year-to-year-Zufall innerhalb eines Laufs. Nur im Modus „Feste Jahresrate“ sichtbar.',
   },
   rent_increase_linked_to_inflation: {
-    label: 'Mietsteigerung folgt Inflation',
-    help: 'Wenn aktiv, folgt die Mietsteigerung dem Inflationsparameter.',
+    label: 'Modus der Mietsteigerung',
+    help: 'Feste Jahresrate: die Miete wächst exakt um den Wert der Mietsteigerung; die Monte-Carlo-Simulation kann die Rate zwischen Läufen variieren (wenn enrolliert), nie innerhalb eines Laufs. An Inflation gekoppelt (VPI): die Miete folgt dem Inflationspfad des Szenarios inklusive Monte-Carlo-Inflationsschocks; die Eingabe Mietsteigerung ist dann inaktiv.',
   },
   vorabpauschale: {
     label: 'Vorabpauschale (jährliche Fondsvorauszahlung)',
@@ -282,7 +282,7 @@ const DE_LABELS: Record<string, { label?: string; help?: string }> = {
     help: 'Korrelation zwischen jährlichen Aktien- und Inflationsschocks in der Monte-Carlo-Simulation. Aktien gelten als mildes Inflationshedge (0 … 0,3).',
   },
   corr_rent_inflation: {
-    help: 'Korrelation zwischen Mietsteigerungs- und Inflationsschocks. Deutsche Mieten folgen dem VPI eng, daher ist ein hoher positiver Wert (≈ 0,9) realistisch.',
+    help: 'Korrelation zwischen den Monte-Carlo-Ziehungen über Läufe hinweg (enrollierte feste Mietsteigerungsrate und Inflation). Kein year-to-year-Mietschock: im Festmodus behält ein Lauf eine gezogene Rate über den ganzen Horizont, und im inflationgekoppelten Modus folgt die Miete direkt der Inflation, sodass diese Korrelation keinen zusätzlichen Effekt hat.',
   },
 };
 

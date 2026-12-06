@@ -323,9 +323,12 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
 
       const annualInfl = (1 + inflation) * shockFactor(sigmaInfl, zi) - 1;
       const propGrow = (1 + gApprec) * shockFactor(sigmaProp, zp) - 1;
+      // Fixed mode: the configured rate applies exactly, every year — no hidden
+      // year-to-year rent randomness. Monte-Carlo uncertainty comes only from
+      // across-run draws of an enrolled rent_increase (one draw per run).
       const annualRentGrow = sw('rent_increase_linked_to_inflation')
         ? annualInfl
-        : (1 + gRent) * shockFactor(0.01, zi * 0.5) - 1;
+        : gRent;
 
       propValue *= 1 + propGrow;
 

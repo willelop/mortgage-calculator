@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultState } from '../params';
-import { runScenario, loanAmountFor } from '../simulate';
+import { runScenario, loanAmountFor, YearlyShocks } from '../simulate';
 
 describe('runScenario — smoke & invariants', () => {
   it('returns H+1 yearly rows labelled 0..H', () => {
@@ -210,5 +210,69 @@ describe('dp_from_stocks / dp_from_bonds — custom down-payment origin', () => 
     s.values.dp_from_bonds = 900_000;  // > capital_bonds (15k)
     const res = runScenario(s); // must not throw or produce NaN
     expect(Number.isFinite(last(res, 'nwBuy'))).toBe(true);
+  });
+});
+
+describe('rent growth mode — fixed rate vs inflation-linked', () => {
+  const base = () => {
+    const s = defaultState();
+    s.values.horizon_years = 10;
+    s.values.nebenkosten_monthly = 0; // isolate the rent component (it is inflation-indexed)
+    return s;
+  };
+  const shocksOf = (zi: number): YearlyShocks => ({
+    stocks: new Array(10).fill(0),
+    property: new Array(10).fill(0),
+    inflation: new Array(10).fill(zi),
+    bonds: new Array(10).fill(0),
+  });
+
+  it('fixed mode: the rate applies exactly every year — no hidden inflation-shock rent randomness', () => {
+    const calm = runScenario(base());
+    const shocked = runScenario(base(), shocksOf(1.5)); // strong yearly inflation shocks
+    // nebenkosten follows shocked inflation in both runs; the RENT component
+    // must be identical now that the hard-coded rent shock is gone.
+    expect(shocked.rentCumCost).toEqual(calm.rentCumCost);
+  });
+
+  it('linked mode: rent follows the inflation path, including Monte-Carlo shocks', () => {
+    const s = base();
+    s.values.rent_increase_linked_to_inflation = 1;
+    const calm = runScenario(s);
+    const shocked = runScenario(s, shocksOf(1.5));
+    expect(shocked.rentCumCost).not.toEqual(calm.rentCumCost);
+  });
+
+  it('fixed mode compounds rent by exactly the configured rate (deterministic)', () => {
+    const s = base();
+    s.values.nebenkosten_monthly = 0; // (already zeroed in base)
+    s.values.rent_cold = 1000;
+    s.values.rent_increase = 2; // 2 % p.a.
+    const res = runScenario(s);
+
+    const g = 1.02;
+    let cum = 0;
+    let kaution = 3 * 1000;
+    for (let y = 1; y <= 10; y++) {
+      const rentY = 12 * 1000 * Math.pow(g, y);
+      const newKaution = 3 * 1000 * Math.pow(g, y);
+      cum += rentY + (newKaution - kaution);
+      kaution = newKaution;
+      expect(res.rentCumCost[y]).toBeCloseTo(cum, 6);
+    }
+  });
+
+  it('linked deterministic mode uses inflation, not the fixed-rate input', () => {
+    const linked = base();
+    linked.values.rent_increase_linked_to_inflation = 1;
+    linked.values.rent_increase = 8; // must be ignored in linked mode
+    linked.values.inflation = 2;
+    const fixedAtInflation = base();
+    fixedAtInflation.values.inflation = 2;
+    const fixedTooHigh = base();
+    fixedTooHigh.values.rent_increase = 8;
+    fixedTooHigh.values.inflation = 2;
+    expect(runScenario(linked).rentCumCost).toEqual(runScenario(fixedAtInflation).rentCumCost);
+    expect(runScenario(linked).rentCumCost).not.toEqual(runScenario(fixedTooHigh).rentCumCost);
   });
 });

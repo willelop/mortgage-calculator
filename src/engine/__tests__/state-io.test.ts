@@ -65,4 +65,14 @@ describe('state-io — share codes (roadmap 3b)', () => {
     expect(back!.values.dp_from_stocks).toBe(0); // default: pro-rata split
     expect(back!.values.dp_from_bonds).toBe(0);
   });
+
+  it('a payload saved when rent growth mode was a 0/1 switch keeps the selected mode', () => {
+    // the mode became a two-choice select, but the key and its 0/1 encoding are unchanged
+    const legacy = { v: { rent_increase_linked_to_inflation: 1, rent_increase: 3.5 }, o: {}, m: {} };
+    const blob = btoa(JSON.stringify(legacy)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const back = decodeState(blob);
+    expect(back).toBeTruthy();
+    expect(back!.values.rent_increase_linked_to_inflation).toBe(1); // still linked
+    expect(back!.values.rent_increase).toBe(3.5); // value preserved for switching back
+  });
 });
