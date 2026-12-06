@@ -77,6 +77,40 @@ export interface ScenarioResult {
   breakEvenYear: number | null; // first year (label) with nwBuy >= nwRent
   liquidationTaxBuy: number;
   liquidationTaxRent: number;
+  /** exact factor accounting of the scenario, for the "what drives it" card */
+  drivers: ScenarioDrivers;
+}
+
+/** Transparent factor numbers behind the terminal buy−rent difference. */
+export interface ScenarioDrivers {
+  /** total liquid wealth both branches start from (max of capital and equity) */
+  wealthStart: number;
+  /** property value at the horizon minus today's price */
+  appreciationGain: number;
+  transactionCosts: number;
+  /** 0 when the property is not sold at the horizon */
+  sellingCosts: number;
+  /** §23 capital gains tax on an early sale; 0 when exempt */
+  saleTax: number;
+  /** loan0 − balance[H]: principal repaid within the horizon */
+  principalPaid: number;
+  totalInterest: number;
+  /** Grundsteuer + insurance + Hausgeld + maintenance + lump sums over the horizon */
+  ownerRecurringTotal: number;
+  /** cold rent + Nebenkosten paid over the horizon (excl. kaution) */
+  rentPaidTotal: number;
+  /** net cash the renter moved into the portfolio (cost difference), signed */
+  freedCashNet: number;
+  buyPortfolioStart: number;
+  buyPortfolioEnd: number;
+  rentPortfolioStart: number;
+  rentPortfolioEnd: number;
+  kautionFinal: number;
+  fixedRatePct: number;
+  expectedReturnStocksPct: number;
+  rentIncreasePct: number;
+  propertyAppreciationPct: number;
+  inflationPct: number;
 }
 
 // Energy-class maintenance surcharge (roadmap 2e): pp of price per year, classes A..H
@@ -181,6 +215,13 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
   const totalCapital = capStocks + capBonds;
   const wStocks = totalCapital > 0 ? capStocks / totalCapital : 1;
 
+  // Total liquid wealth W (both branches must start from the SAME wealth):
+  // the down payment is part of it. If the declared equity exceeds the modeled
+  // portfolio, the remainder is other savings (e.g. a call-money account) that
+  // the renting branch keeps invested; if equity is smaller, the capital not
+  // used for the purchase stays invested in the buying branch.
+  const wealth = Math.max(totalCapital, equity);
+
   // Custom down-payment origin (dp_from_stocks / dp_from_bonds): which part of
   // the holdings funds the purchase. While renting nothing is sold — the pool
   // earns its own composition regardless, so the renting branch is unaffected.
@@ -208,8 +249,10 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
   const sigmaInfl = v('vol_inflation') / 100;
 
   const kaution0 = 3 * num(state, 'rent_cold');
-  const buyPortfolio = newPortfolio(residualEquity);
-  const rentPortfolio = newPortfolio(Math.max(0, totalCapital - v('rent_upfront_costs') - kaution0));
+  // Buy branch: wealth not used as down payment (capital beyond equity) plus
+  // any unused down-payment remainder stays invested.
+  const buyPortfolio = newPortfolio(Math.max(0, wealth - equity) + residualEquity);
+  const rentPortfolio = newPortfolio(Math.max(0, wealth - v('rent_upfront_costs') - kaution0));
 
   const freedCash = sw('freed_cash_invested');
 
@@ -244,6 +287,10 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
   let propValue = price;
   let cumBuy = 0;
   let cumRent = 0;
+  // driver accounting (results.drivers)
+  let netFreed = 0; // net cash the renter invested (positive) / withdrew (negative)
+  let ownerRecurringTotal = 0; // Grundsteuer, Hausgeld, maintenance, insurance…
+  let kautionTopUps = 0; // net kaution deposits on top of the initial one
 
   // cumulative index factors (correct compounding across shocked years)
   let costIdx = 1;
@@ -309,6 +356,7 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
           num(state, 'hausgeld_annual') * (hgMode === 1 ? 1 : hausgeldIdx) +
           (num(state, 'maintenance_rate') / 100) * price * costIdx +
           (energySurchargePct / 100) * price * costIdx) / 12;
+      ownerRecurringTotal += recurringMonthly * 12;
       const kaution = 3 * rentColdY;
 
       // Kaution top-up: when rent grows, the deposit must be topped up to
@@ -317,6 +365,7 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
       const kautionDelta = kaution - yctx.kaution;
       if (kautionDelta !== 0) {
         cumRent += kautionDelta;
+        kautionTopUps += kautionDelta;
         flow(rentPortfolio, -kautionDelta);
       }
 
@@ -326,6 +375,7 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
       const lumpNow = lumpAmount > 0 && y + 1 === lumpYear;
       if (lumpNow) {
         cumBuy += lumpAmount;
+        ownerRecurringTotal += lumpAmount;
         flow(buyPortfolio, -lumpAmount);
       }
 
@@ -351,6 +401,7 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
         cumRent += rentCostM;
 
         const d = ownCostM - rentCostM;
+        netFreed += d;
         if (freedCash) flow(rentPortfolio, d);
       }
 
@@ -375,13 +426,15 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
 
   // Terminal adjustment: sell the property at the horizon
   const last = nwBuy.length - 1;
+  let sellingCosts = 0;
+  let saleTax = 0;
   if (sw('sell_at_horizon') && H >= 1) {
     const saleValue = propValue;
-    const sellingCosts = (saleValue * v('selling_costs_rate')) / 100;
+    sellingCosts = (saleValue * v('selling_costs_rate')) / 100;
     const gain = saleValue - price;
     const exempt = H >= 10 || !sw('capital_gains_tax_before_10y') || gain <= 0;
-    const tax = exempt ? 0 : gain * taxP.taxRate;
-    const proceeds = saleValue - sellingCosts - tax;
+    saleTax = exempt ? 0 : gain * taxP.taxRate;
+    const proceeds = saleValue - sellingCosts - saleTax;
     nwBuy[last] = nwBuy[last] - saleValue + proceeds;
   }
 
@@ -422,6 +475,28 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
     breakEvenYear,
     liquidationTaxBuy: payableTax(buyPortfolio, taxP),
     liquidationTaxRent: payableTax(rentPortfolio, taxP),
+    drivers: {
+      wealthStart: wealth,
+      appreciationGain: propValue - price,
+      transactionCosts,
+      sellingCosts,
+      saleTax,
+      principalPaid: loanAmount - mortgage.balance[Math.min(months, mortgage.balance.length - 1)],
+      totalInterest: mortgage.totalInterest,
+      ownerRecurringTotal,
+      rentPaidTotal: cumRent,
+      freedCashNet: netFreed,
+      buyPortfolioStart: Math.max(0, wealth - equity) + residualEquity,
+      buyPortfolioEnd: buyPortfolio.value,
+      rentPortfolioStart: Math.max(0, wealth - v('rent_upfront_costs') - kaution0),
+      rentPortfolioEnd: rentPortfolio.value,
+      kautionFinal: yctx.kaution,
+      fixedRatePct: effFixedRatePct,
+      expectedReturnStocksPct: v('expected_return_stocks'),
+      rentIncreasePct: v('rent_increase'),
+      propertyAppreciationPct: v('property_appreciation'),
+      inflationPct: v('inflation'),
+    },
   };
 }
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScenarioResult } from '../engine/simulate';
+import { ScenarioResult, ScenarioDrivers } from '../engine/simulate';
 import { AmortYear } from '../engine/mortgage';
 import { McResult } from '../engine/monte-carlo';
 import { SensitivityResult } from '../engine/sensitivity';
@@ -86,7 +86,7 @@ const STR = {
     buyMedian: 'Kaufen (Median)',
     rentMedian: 'Mieten (Median)',
     amortCsvHeader: ['Jahr', 'Jahreszahlung EUR', 'Monatsrate EUR', 'Zins EUR', 'Tilgung EUR', 'Sondertilgung EUR', 'Restschuld Jahresende EUR'],
-    allCsvHeader: ['Jahr', 'Nettovermögen Kaufen EUR', 'Nettovermögen Mieten EUR', 'Immobilienwert EUR', 'Darlehensrest EUR', 'Kumulierte Kosten Kaufen EUR', 'Kumulierte Kosten Mieten EUR'],
+    allCsvHeader: ['Jahr', 'Nettovermögen Kaufen EUR', 'Nettovermögen Mieten EUR', 'Differenz EUR', 'Immobilienwert EUR', 'Darlehensrest EUR', 'Portfolio Kaufen EUR', 'Portfolio Mieten EUR', 'Kaution EUR', 'Kumulierte Kosten Kaufen EUR', 'Kumulierte Kosten Mieten EUR'],
     amortTitle: 'Tilgungsplan — Zins vs. Tilgung',
     csvAmortBtn: '⬇ CSV: Tilgungsplan',
     csvAllBtn: '⬇ CSV: alle Jahresdaten',
@@ -104,6 +104,38 @@ const STR = {
     colInterest: 'Zins',
     colAmortization: 'Tilgung',
     colBalance: 'Restschuld (Jahresende)',
+    driversTitle: 'Was dieses Szenario treibt',
+    driversVerdictBuy: (d: string, y: number) => `Kaufen liegt am Horizont (Jahr ${y}) um ${d} vorn.`,
+    driversVerdictRent: (d: string, y: number) => `Mieten liegt am Horizont (Jahr ${y}) um ${d} vorn.`,
+    driversNoBreakEven: ' (kein Break-even im Horizont)',
+    driversBreakEven: (y: number) => ` Break-even im Jahr ${y}.`,
+    driversWealthStart: (w: string, f: string) =>
+      `Beide Zweige starten mit demselben Vermögen (${w}); der anfängliche Rückstand beim Kaufen entspricht exakt den Kaufnebenkosten (${f}).`,
+    driversAppreciation: (a: string, pct: string) => `Wertsteigerung der Immobilie: +${a} (${pct} p. a. auf den Kaufpreis).`,
+    driversFriction: (f: string, s: string, tx: string) =>
+      `Reibungsverluste: ${f} insgesamt (Kaufnebenkosten ${tx}, Verkaufskosten ${s}).`,
+    driversRateVsReturn: (r: string, s: string) =>
+      r < s
+        ? `Der Sollzins (${r} p. a.) liegt unter der erwarteten Aktienrendite (${s} p. a.): Jede € Differenz mietend anzulegen ist produktiver, als den Kredit schneller zu tilgen — das begünstigt das Mieten (mit Kursschwankungsrisiko).`
+        : `Der Sollzins (${r} p. a.) liegt über der erwarteten Aktienrendite (${s} p. a.): Schulden schneller abzubauen zahlt sich hier mehr aus als das Aktien-Portfolio — das begünstigt das Kaufen.`,
+    driversRunningCosts: (o: string, r: string) =>
+      `Laufende Kosten: Eigentümer ${o} (Grundsteuer, Hausgeld, Instandhaltung, Versicherung) vs. Miete ${r} über den Horizont.`,
+    driversFreedCash: (f: string) => `Die monatliche Kostendifferenz wurde im Miet-Zweig mit ${f} Netto investiert (Zins­es­zins­effekt im Portfolio).`,
+    driversPortfolioGrowth: (a: string, b: string) => `Miet-Portfolio: von ${a} auf ${b}.`,
+    driversSaleNote: (s: string, t: string) =>
+      `Hinweis: Der letzte Datenpunkt enthält den property sale — Verkaufs­kosten ${s}${t}. Deshalb wirkt die Kaufen-Linie am Ende gedrückt/flat.`,
+    rawTitle: 'Rohdaten der Simulation (zum Debuggen)',
+    rawSummary: (n: number) => `Jahresdaten zeigen (${n} Zeilen)`,
+    colNwBuy: 'NW Kaufen',
+    colNwRent: 'NW Mieten',
+    colDiff: 'Differenz',
+    colProperty: 'Immobilie',
+    colLoan: 'Darlehen',
+    colBuyPf: 'Portfolio Kaufen',
+    colRentPf: 'Portfolio Mieten',
+    colKaution: 'Kaution',
+    colCumBuy: 'Kosten Kaufen (kum.)',
+    colCumRent: 'Kosten Mieten (kum.)',
   },
   en: {
     realNote: (p: string) => `real terms (today's €, ${p} p.a.)`,
@@ -166,7 +198,7 @@ const STR = {
     buyMedian: 'Buy (median)',
     rentMedian: 'Rent (median)',
     amortCsvHeader: ['Year', 'Annual payment EUR', 'Monthly rate EUR', 'Interest EUR', 'Amortization EUR', 'Sondertilgung EUR', 'Balance year-end EUR'],
-    allCsvHeader: ['Year', 'Net worth buy EUR', 'Net worth rent EUR', 'Property value EUR', 'Loan balance EUR', 'Buy cumulative cost EUR', 'Rent cumulative cost EUR'],
+    allCsvHeader: ['Year', 'Net worth buy EUR', 'Net worth rent EUR', 'Difference EUR', 'Property value EUR', 'Loan balance EUR', 'Buy portfolio EUR', 'Rent portfolio EUR', 'Kaution EUR', 'Buy cumulative cost EUR', 'Rent cumulative cost EUR'],
     amortTitle: 'Amortization — interest vs principal',
     csvAmortBtn: '⬇ CSV: amortization',
     csvAllBtn: '⬇ CSV: all yearly data',
@@ -184,6 +216,38 @@ const STR = {
     colInterest: 'Interest',
     colAmortization: 'Amortization',
     colBalance: 'Balance (end of year)',
+    driversTitle: 'What drives this scenario',
+    driversVerdictBuy: (d: string, y: number) => `Buying ends ahead by ${d} at the horizon (year ${y}).`,
+    driversVerdictRent: (d: string, y: number) => `Renting ends ahead by ${d} at the horizon (year ${y}).`,
+    driversNoBreakEven: ' (no break-even within the horizon)',
+    driversBreakEven: (y: number) => ` Break-even in year ${y}.`,
+    driversWealthStart: (w: string, f: string) =>
+      `Both branches start from the same wealth (${w}); buying is initially behind by exactly the transaction costs (${f}).`,
+    driversAppreciation: (a: string, pct: string) => `Property appreciation: +${a} (${pct} p.a. on the purchase price).`,
+    driversFriction: (f: string, s: string, tx: string) =>
+      `Friction: ${f} in total (transaction costs ${tx}, selling costs ${s}).`,
+    driversRateVsReturn: (r: string, s: string) =>
+      r < s
+        ? `The mortgage rate (${r} p.a.) is below the expected stock return (${s} p.a.): investing each freed euro beats paying down the loan faster — this favors renting (with market risk).`
+        : `The mortgage rate (${r} p.a.) is above the expected stock return (${s} p.a.): paying down debt pays off more than the stock portfolio here — this favors buying.`,
+    driversRunningCosts: (o: string, r: string) =>
+      `Running costs: owner ${o} (property tax, Hausgeld, maintenance, insurance) vs. rent ${r} over the horizon.`,
+    driversFreedCash: (f: string) => `The monthly cost difference was invested net ${f} in the renting branch (compounding in the portfolio).`,
+    driversPortfolioGrowth: (a: string, b: string) => `Rent portfolio: from ${a} to ${b}.`,
+    driversSaleNote: (s: string, t: string) =>
+      `Note: the last data point includes the property sale — selling costs ${s}${t}. That is why the buy line dips/goes flat at the horizon.`,
+    rawTitle: 'Raw simulation data (for debugging)',
+    rawSummary: (n: number) => `Show yearly data (${n} rows)`,
+    colNwBuy: 'NW buy',
+    colNwRent: 'NW rent',
+    colDiff: 'Difference',
+    colProperty: 'Property',
+    colLoan: 'Loan',
+    colBuyPf: 'Portfolio buy',
+    colRentPf: 'Portfolio rent',
+    colKaution: 'Kaution',
+    colCumBuy: 'Buy costs (cum.)',
+    colCumRent: 'Rent costs (cum.)',
   },
 } as const;
 
@@ -282,9 +346,12 @@ export function Results({ nominal, mc, sens, inflationPct }: Props): JSX.Element
             yTickFormat: ',.0f',
           })}
         />
+        <RawDataTable nominal={nominal} />
       </section>
 
       {nominal.loanAmount > 0 && <AmortizationSection amort={nominal.amortization} nominal={nominal} />}
+
+      <DriversCard drivers={nominal.drivers} nominal={nominal} />
 
       <section className="card">
         <h2>{t.cumCostTitle}</h2>
@@ -540,8 +607,12 @@ function AmortizationSection({ amort, nominal }: { amort: AmortYear[]; nominal: 
         y,
         nominal.nwBuy[i].toFixed(2),
         nominal.nwRent[i].toFixed(2),
+        (nominal.nwBuy[i] - nominal.nwRent[i]).toFixed(2),
         nominal.propertyValue[i].toFixed(2),
         nominal.loanBalance[i].toFixed(2),
+        nominal.buyPortfolio[i].toFixed(2),
+        nominal.rentPortfolio[i].toFixed(2),
+        nominal.kautionValue[i].toFixed(2),
         nominal.buyCumCost[i].toFixed(2),
         nominal.rentCumCost[i].toFixed(2),
       ]),
@@ -646,5 +717,114 @@ function Stat({
       <div className="stat-value">{value}</div>
       <div className="stat-label">{label}</div>
     </div>
+  );
+}
+
+/** "What drives this scenario": exact factor numbers from the simulation,
+ *  rendered as short verdict-style messages (i18n'd here, numbers from engine). */
+function DriversCard({ drivers, nominal }: { drivers: ScenarioDrivers; nominal: ScenarioResult }): JSX.Element {
+  const lang = useLang();
+  const t = STR[lang];
+  const H = nominal.horizon;
+  const diff = nominal.terminalDiff;
+  const friction = drivers.transactionCosts + drivers.sellingCosts + drivers.saleTax;
+  const saleTaxNote = drivers.saleTax > 0 ? ` + sale tax ${fmtEur(drivers.saleTax)}` : '';
+
+  return (
+    <section className="card drivers-card">
+      <h2>{t.driversTitle}</h2>
+      <ul className="drivers-list">
+        <li>
+          {diff >= 0
+            ? t.driversVerdictBuy(fmtSignedEur(diff), H)
+            : t.driversVerdictRent(fmtSignedEur(-diff), H)}
+          {nominal.breakEvenYear !== null
+            ? t.driversBreakEven(nominal.breakEvenYear)
+            : t.driversNoBreakEven}
+        </li>
+        <li>{t.driversWealthStart(fmtEur(drivers.wealthStart), fmtEur(drivers.transactionCosts))}</li>
+        <li>
+          {t.driversAppreciation(
+            fmtSignedEur(drivers.appreciationGain),
+            fmtPct(drivers.propertyAppreciationPct / 100),
+          )}
+        </li>
+        <li>
+          {t.driversFriction(
+            fmtEur(friction),
+            fmtEur(drivers.sellingCosts + drivers.saleTax),
+            fmtEur(drivers.transactionCosts),
+          )}
+        </li>
+        <li>
+          {t.driversRateVsReturn(
+            fmtPct(drivers.fixedRatePct / 100),
+            fmtPct(drivers.expectedReturnStocksPct / 100),
+          )}
+        </li>
+        <li>
+          {t.driversRunningCosts(fmtEur(drivers.ownerRecurringTotal), fmtEur(drivers.rentPaidTotal))}
+        </li>
+        <li>
+          {t.driversFreedCash(fmtSignedEur(drivers.freedCashNet))}
+          {' '}
+          {t.driversPortfolioGrowth(fmtEur(drivers.rentPortfolioStart), fmtEur(drivers.rentPortfolioEnd))}
+        </li>
+        {(drivers.sellingCosts > 0 || drivers.saleTax > 0) && (
+          <li className="muted">
+            {t.driversSaleNote(fmtEur(drivers.sellingCosts), saleTaxNote)}
+          </li>
+        )}
+      </ul>
+    </section>
+  );
+}
+
+/** On-screen yearly table behind the net-worth chart — the debugging view. */
+function RawDataTable({ nominal }: { nominal: ScenarioResult }): JSX.Element {
+  const lang = useLang();
+  const t = STR[lang];
+  return (
+    <details className="amort-details raw-details">
+      <summary>{t.rawSummary(nominal.years.length)}</summary>
+      <div className="amort-table-wrap">
+        <table className="amort-table">
+          <thead>
+            <tr>
+              <th>{t.colYear}</th>
+              <th>{t.colNwBuy}</th>
+              <th>{t.colNwRent}</th>
+              <th>{t.colDiff}</th>
+              <th>{t.colProperty}</th>
+              <th>{t.colLoan}</th>
+              <th>{t.colBuyPf}</th>
+              <th>{t.colRentPf}</th>
+              <th>{t.colKaution}</th>
+              <th>{t.colCumBuy}</th>
+              <th>{t.colCumRent}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {nominal.years.map((y, i) => (
+              <tr key={y}>
+                <td>{y}</td>
+                <td>{fmtEur(nominal.nwBuy[i])}</td>
+                <td>{fmtEur(nominal.nwRent[i])}</td>
+                <td className={nominal.nwBuy[i] >= nominal.nwRent[i] ? 'amort-pos' : 'amort-neg'}>
+                  {fmtSignedEur(nominal.nwBuy[i] - nominal.nwRent[i])}
+                </td>
+                <td>{fmtEur(nominal.propertyValue[i])}</td>
+                <td>{fmtEur(nominal.loanBalance[i])}</td>
+                <td>{fmtEur(nominal.buyPortfolio[i])}</td>
+                <td>{fmtEur(nominal.rentPortfolio[i])}</td>
+                <td>{fmtEur(nominal.kautionValue[i])}</td>
+                <td>{fmtEur(nominal.buyCumCost[i])}</td>
+                <td>{fmtEur(nominal.rentCumCost[i])}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
   );
 }

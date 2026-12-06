@@ -118,14 +118,20 @@ describe('runScenario — smoke & invariants', () => {
     expect(rCouple.liquidationTaxRent).toBeLessThan(rSingle.liquidationTaxRent);
   });
 
-  it('kaution is included in the rent branch at t=0', () => {
+  it('kaution is included in the rent branch at t=0; rent starts from the same wealth as buying', () => {
     const s = defaultState();
     const res = runScenario(s);
     const kaution = 3 * s.values.rent_cold;
-    const expected =
-      s.values.capital_stocks + s.values.capital_bonds - s.values.rent_upfront_costs;
-    expect(res.nwRent[0]).toBeCloseTo(expected, 4);
+    // both branches start from the same liquid wealth = max(capital, equity);
+    // the rent branch keeps all of it except the renting upfront costs
+    const wealth = Math.max(
+      s.values.capital_stocks + s.values.capital_bonds,
+      s.values.equity,
+    );
+    expect(res.nwRent[0]).toBeCloseTo(wealth - s.values.rent_upfront_costs, 4);
     expect(res.kautionValue[0]).toBeCloseTo(kaution, 4);
+    // the buy branch is behind by exactly the friction costs at t=0
+    expect(res.nwBuy[0]).toBeCloseTo(wealth - res.transactionCosts, 0);
   });
 
   it('§23: sale within 10 years applies gains tax when enabled', () => {
