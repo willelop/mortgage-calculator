@@ -113,6 +113,7 @@ const DE_LABELS: Record<string, { label?: string; help?: string }> = {
     label: 'Zweiter Partner — Eigenkapital',
     help: 'Zusätzliches flüssiges Kapital des zweiten Partners. Erhöht das Eigenkapital; nicht verbrauchter Rest bleibt angelegt.',
   },
+  // KEEP IN SYNC with ENERGY_SURCHARGE_PP in simulate.ts
   energy_upkeep: {
     label: 'Instandhaltungszuschlag nach Energieklasse',
     help: 'Erhöht die Instandhaltungsrücklage klassenabhängig: A/B +0 pp, C +0,1, D +0,2, E +0,3, F +0,4, G +0,5, H +0,6 pp des Kaufpreises pro Jahr — schlechte Klassen kosten spürbar mehr.',
@@ -169,6 +170,7 @@ const DE_LABELS: Record<string, { label?: string; help?: string }> = {
     label: 'Sondertilgung — vertragliche Obergrenze (für Warnung)',
     help: 'Die meisten Sondertilgungsklauseln erlauben höchstens 5 % des ursprünglichen Darlehens pro Jahr — dein Vertrag kann abweichen. Die Warnung über der Aktionsleiste erscheint, wenn deine Sondertilgung diesen Anteil übersteigt; hier den Vertragswert eintragen.',
   },
+  // KEEP IN SYNC with ltvSurchargePct() in mortgage.ts
   ltv_rate_surcharge: {
     label: 'Zinsaufschlag (Beleihungsauslauf)',
     help: 'Banken bepreisen hohe Beleihungsausläufe: +0,25 %-Punkte über 60 % Beleihung, +0,6 % über 80 % — auf Soll- und Anschlusszins. Für realistisches Pricing bei dünnem Eigenkapital einschalten.',
@@ -299,6 +301,11 @@ const SELECT_OPTION_DE: Record<string, string> = {
 
 export function groupLabelDe(g: string): string | undefined {
   return GROUP_LABELS_DE[g];
+}
+
+/** Read-only probe for the params-de drift test (do not use in app code). */
+export function deLabelsForTest(): Record<string, { label?: string; help?: string }> {
+  return DE_LABELS;
 }
 
 /** German labels for the consolidated form tabs (roadmap 2c). */

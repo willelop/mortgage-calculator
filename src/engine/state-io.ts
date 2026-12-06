@@ -126,12 +126,6 @@ export function decodeState(code: string): ParamState | null {
   }
 }
 
-export function toShareUrl(s: ParamState): string {
-  const url = new URL(window.location.href);
-  url.searchParams.set('s', encodeState(s));
-  return url.toString();
-}
-
 /** Share URL with compression for long states (use this one in the UI). */
 export async function toShareUrlAsync(s: ParamState): Promise<string> {
   const url = new URL(window.location.href);

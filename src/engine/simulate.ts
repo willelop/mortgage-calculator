@@ -113,7 +113,9 @@ export interface ScenarioDrivers {
   inflationPct: number;
 }
 
-// Energy-class maintenance surcharge (roadmap 2e): pp of price per year, classes A..H
+// Energy-class maintenance surcharge (roadmap 2e): pp of price per year, classes A..H.
+// KEEP IN SYNC: the numbers are restated in the energy_upkeep help texts
+// (params.ts EN + params-de.ts DE).
 const ENERGY_SURCHARGE_PP = [0, 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6];
 
 /** One-off purchase transaction costs (Grunderwerbsteuer, Notar, Grundbuch, Makler, renovation). */
@@ -147,11 +149,11 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
   const price = v('property_price');
   const transactionCosts = transactionCostsFor(state);
   const equity = v('equity') + (sw('couple_mode') ? v('equity_second') : 0);
-  const loanBase = Math.max(0, price + transactionCosts - equity);
-  // Disagio: bank pays out only (1 − d) of the nominal loan; the shortfall is
-  // financed within the loan (borrower owes and pays interest on the full amount).
+  // Loan definition lives in one place (loanAmountFor): price + transaction
+  // costs − equity, grossed up by the Disagio (bank disburses only (1 − d) of
+  // the nominal loan; the shortfall is financed within the loan itself).
+  const loanAmount = loanAmountFor(state);
   const disagioPct = Math.min(Math.max(v('disagio_pct'), 0), 95);
-  const loanAmount = disagioPct > 0 ? loanBase / (1 - disagioPct / 100) : loanBase;
   const residualEquity = Math.max(0, equity - price - transactionCosts);
 
   // LTV-based rate surcharge (Beleihungsauslauf pricing)

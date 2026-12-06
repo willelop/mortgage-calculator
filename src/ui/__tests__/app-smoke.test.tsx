@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 /**
  * UI smoke test — mounts the real App in jsdom and asserts the results render.
  * Catches blank-page regressions (hook-order violations, render crashes…).

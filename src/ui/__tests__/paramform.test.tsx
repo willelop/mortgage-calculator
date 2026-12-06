@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 /**
  * Unit tests for the tabbed ParamForm and the Options dropdown menu.
  * Complements app-smoke (which mounts the whole App) by testing the

@@ -131,6 +131,7 @@ export const PARAM_DEFS: ParamDef[] = [
   { key: 'makler_rate', label: 'Makler (agent) commission', group: 'purchase', kind: 'pct', default: 3.57, min: 0, max: 7.14, step: 0.01, mcable: true, help: '% of price; varies by region (buyer-only since 2020).', },
   { key: 'renovation_budget', label: 'Renovation / modernization budget', group: 'purchase', kind: 'eur', default: 10_000, min: 0, max: 200_000, step: 1000, mcable: true, help: 'One-off spend right after purchase (kitchen, bathroom…). For energy retrofits (Dämmung, Heizungstausch) budget 20 000–60 000 € for classes F/G/H — or buy a better class instead.' },
   { key: 'energy_class', label: 'Energy efficiency class (Energieausweis)', group: 'purchase', kind: 'select', default: 3, options: [ { value: 0, label: 'A — passive house / new build', labelDe: 'A — Passivhaus / Neubau' }, { value: 1, label: 'B — very efficient', labelDe: 'B — sehr effizient' }, { value: 2, label: 'C — efficient', labelDe: 'C — effizient' }, { value: 3, label: 'D — average stock (typical)', labelDe: 'D — durchschnittlicher Bestand (typisch)' }, { value: 4, label: 'E — below average', labelDe: 'E — unterdurchschnittlich' }, { value: 5, label: 'F — poor', labelDe: 'F — schlecht' }, { value: 6, label: 'G — unrenovated', labelDe: 'G — unsaniert' }, { value: 7, label: 'H — very poor', labelDe: 'H — sehr schlecht' } ], toggleable: false, help: 'From the Energieausweis. Drives the maintenance surcharge below (older heating/façade = higher upkeep) and should guide your renovation budget.' },
+  // KEEP IN SYNC with ENERGY_SURCHARGE_PP in simulate.ts
   { key: 'energy_upkeep', label: 'Energy-class maintenance surcharge', group: 'purchase', kind: 'switch', default: 1, toggleable: false, help: 'Adds a class-dependent surcharge to the maintenance reserve: A/B +0 pp, C +0.1, D +0.2, E +0.3, F +0.4, G +0.5, H +0.6 pp of the purchase price per year — poor classes cost noticeably more to keep up.' },
   { key: 'grundsteuer_annual', label: 'Grundsteuer (property tax)', group: 'purchase', kind: 'eur', default: 700, min: 0, max: 5000, step: 50, mcable: true, help: 'EUR/year, indexed to inflation.' },
   { key: 'building_insurance_annual', label: 'Building insurance (Wohngebäudevers.)', group: 'purchase', kind: 'eur', default: 350, min: 0, max: 3000, step: 25, mcable: true, help: 'EUR/year, indexed to inflation.' },
@@ -160,6 +161,7 @@ export const PARAM_DEFS: ParamDef[] = [
   { key: 'sondertilgung_pct', label: 'Sondertilgung — % of loan / year', group: 'mortgage', kind: 'pct', default: 0, min: 0, max: 10, step: 0.5, mcable: true, help: 'Extra repayment as % of the *original* loan per year. Defaults to 0 = no extra repayments; enable in Features.' },
   { key: 'sondertilgung_eur', label: 'Sondertilgung — fixed amount / year', group: 'mortgage', kind: 'eur', default: 0, min: 0, max: 100_000, step: 1000, mcable: true, help: 'Extra repayment in EUR per year. Defaults to 0 = no extra repayments; enable in Features.' },
   { key: 'sondertilgung_cap_pct', label: 'Sondertilgung contract cap (for warning)', group: 'mortgage', kind: 'pct', default: 5, min: 0, max: 100, step: 0.5, toggleable: false, help: 'Most Sondertilgung clauses cap extra repayments at 5 % of the original loan per year — your contract may differ. The warning above the runs bar fires when your Sondertilgung exceeds this share; enter your contract value here.' },
+  // KEEP IN SYNC with ltvSurchargePct() in mortgage.ts
   { key: 'ltv_rate_surcharge', label: 'LTV rate surcharge (Beleihungsauslauf)', group: 'mortgage', kind: 'switch', default: 1, toggleable: false, help: 'Bank pricing typically penalizes high loan-to-value: +0.25 % points above 60 % LTV, +0.6 % points above 80 % — applied to both fixed and follow-up rate. Switch on for realistic pricing when your equity is thin.' },
 
   // ---------- Rent ----------
@@ -322,7 +324,6 @@ function round(x: number): number {
 function mcSpread(d: ParamDef): number {
   // A sensible default variability range: ±15 % of the default, at least one step.
   const s = Math.max(Math.abs(d.default) * 0.15, d.step ?? 1);
-  if (d.kind === 'pct' || d.kind === 'ratio' || d.kind === 'count') return round(s);
   return round(s);
 }
 
@@ -335,14 +336,6 @@ function defaultDist(d: ParamDef): Dist {
 
 /** Effective value of a parameter: 0 when the toggle is off. */
 export function num(state: ParamState, key: string): number {
-  const d = PARAM_MAP[key];
-  if (!d) throw new Error(`Unknown parameter: ${key}`);
-  if (d.toggleable !== false && !(state.on[key] ?? d.defaultOn ?? true)) return 0;
-  return state.values[key];
-}
-
-/** Same as num() but interpolated from Monte-Carlo draws already applied over state.values. */
-export function numRaw(state: ParamState, key: string): number {
   const d = PARAM_MAP[key];
   if (!d) throw new Error(`Unknown parameter: ${key}`);
   if (d.toggleable !== false && !(state.on[key] ?? d.defaultOn ?? true)) return 0;

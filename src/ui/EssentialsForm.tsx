@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Button } from '@mantine/core';
 import {
   PARAM_DEFS, PARAM_MAP, defVisible, paramIsOn, ParamDef, ParamState,
 } from '../engine/params';
 import { useLang } from '../i18n';
 import { ValueBox, makeSetter } from './ValueBox';
+import { useIsCompact } from './use-media-query';
 
 /** The essential rows of the "Your situation" card (roadmap 2b): the 9 params
  *  marked `tier: 'essential'` plus `initial_tilgung`, which the visibleWhen
@@ -34,15 +35,7 @@ export function EssentialsForm({
 }: Props): JSX.Element {
   const lang = useLang();
   const set = makeSetter(state, onChange);
-  const [compact, setCompact] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 720px)').matches,
-  );
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 720px)');
-    const onMq = (e: MediaQueryListEvent) => setCompact(e.matches);
-    mq.addEventListener('change', onMq);
-    return () => mq.removeEventListener('change', onMq);
-  }, []);
+  const compact = useIsCompact();
 
   const defs = ESSENTIALS_ORDER.map((k) => PARAM_MAP[k]).filter(
     (d): d is ParamDef => Boolean(d) && defVisible(d, state.values),

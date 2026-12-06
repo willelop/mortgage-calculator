@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 /**
  * Unit tests for the "Your situation" essentials card (roadmap 2b).
  */

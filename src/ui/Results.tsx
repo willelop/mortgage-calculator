@@ -85,8 +85,6 @@ const STR = {
     rentBandMedian: 'mieten median',
     buyMedian: 'Kaufen (Median)',
     rentMedian: 'Mieten (Median)',
-    amortCsvHeader: ['Jahr', 'Jahreszahlung EUR', 'Monatsrate EUR', 'Zins EUR', 'Tilgung EUR', 'Sondertilgung EUR', 'Restschuld Jahresende EUR'],
-    allCsvHeader: ['Jahr', 'Nettovermögen Kaufen EUR', 'Nettovermögen Mieten EUR', 'Differenz EUR', 'Immobilienwert EUR', 'Darlehensrest EUR', 'Portfolio Kaufen EUR', 'Portfolio Mieten EUR', 'Kaution EUR', 'Kumulierte Kosten Kaufen EUR', 'Kumulierte Kosten Mieten EUR'],
     amortTitle: 'Tilgungsplan — Zins vs. Tilgung',
     csvAmortBtn: '⬇ CSV: Tilgungsplan',
     csvAllBtn: '⬇ CSV: alle Jahresdaten',
@@ -197,8 +195,6 @@ const STR = {
     rentBandMedian: 'rent median',
     buyMedian: 'Buy (median)',
     rentMedian: 'Rent (median)',
-    amortCsvHeader: ['Year', 'Annual payment EUR', 'Monthly rate EUR', 'Interest EUR', 'Amortization EUR', 'Sondertilgung EUR', 'Balance year-end EUR'],
-    allCsvHeader: ['Year', 'Net worth buy EUR', 'Net worth rent EUR', 'Difference EUR', 'Property value EUR', 'Loan balance EUR', 'Buy portfolio EUR', 'Rent portfolio EUR', 'Kaution EUR', 'Buy cumulative cost EUR', 'Rent cumulative cost EUR'],
     amortTitle: 'Amortization — interest vs principal',
     csvAmortBtn: '⬇ CSV: amortization',
     csvAllBtn: '⬇ CSV: all yearly data',
@@ -581,6 +577,103 @@ const AMORT_COLORS = {
   sonder: '#4a6fa5',
 };
 
+type Str = (typeof STR)[keyof typeof STR];
+
+/** One column of a data table: the single source for the on-screen header,
+ *  the cells and the CSV export (header + values) of that column. */
+interface TableCol<T> {
+  label: string;
+  title?: string;
+  /** Append " EUR" to the header on screen and in the CSV export. */
+  csvEur?: boolean;
+  className?: (v: T) => string | undefined;
+  text: (v: T) => React.ReactNode;
+  csv: (v: T) => string;
+}
+
+function csvFromCols<T>(cols: TableCol<T>[], rows: T[]): { header: string[]; rows: string[][] } {
+  return {
+    header: cols.map((c) => (c.csvEur ? `${c.label} EUR` : c.label)),
+    rows: rows.map((r) => cols.map((c) => c.csv(r))),
+  };
+}
+
+/** Generic table rendering driven entirely by a TableCol spec. */
+function DataTable<T>({
+  cols,
+  rows,
+  rowKey,
+}: {
+  cols: TableCol<T>[];
+  rows: T[];
+  rowKey: (v: T) => string | number;
+}): JSX.Element {
+  return (
+    <div className="amort-table-wrap">
+      <table className="amort-table">
+        <thead>
+          <tr>
+            {cols.map((c) => (
+              <th key={c.label} title={c.title}>
+                {c.label}
+                {c.csvEur ? ' (EUR)' : ''}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={rowKey(r)}>
+              {cols.map((c) => (
+                <td key={c.label} className={c.className?.(r)}>
+                  {c.text(r)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Amortization table: defined once, used for the on-screen table and its CSV. */
+const AMORT_COLS = (t: Str): TableCol<AmortYear>[] => [
+  { label: t.colYear, text: (r) => r.year, csv: (r) => String(r.year) },
+  {
+    label: t.colMonthlyRate,
+    title: t.colMonthlyRateTitle,
+    text: (r) => (r.payment > 0.005 ? `${fmtEur(r.payment / 12)}${t.perMonth}` : '—'),
+    csv: (r) => (r.payment / 12).toFixed(2),
+  },
+  { label: t.colPayment, csvEur: true, text: (r) => fmtEur(r.payment), csv: (r) => r.payment.toFixed(2) },
+  { label: t.colInterest, csvEur: true, className: () => 'amort-neg', text: (r) => fmtEur(r.interest), csv: (r) => r.interest.toFixed(2) },
+  { label: t.colAmortization, csvEur: true, className: () => 'amort-pos', text: (r) => fmtEur(r.principal), csv: (r) => r.principal.toFixed(2) },
+  { label: 'Sondertilgung', csvEur: true, className: () => 'amort-sonder', text: (r) => fmtEur(r.sondertilgung), csv: (r) => r.sondertilgung.toFixed(2) },
+  { label: t.colBalance, csvEur: true, text: (r) => fmtEur(r.balanceEnd), csv: (r) => r.balanceEnd.toFixed(2) },
+];
+
+/** Yearly buy-vs-rent table: defined once, used for the on-screen table and its CSV. */
+const RAW_COLS = (t: Str): TableCol<{ nominal: ScenarioResult; i: number }>[] => [
+  { label: t.colYear, text: ({ nominal, i }) => nominal.years[i], csv: ({ nominal, i }) => String(nominal.years[i]) },
+  { label: t.colNwBuy, csvEur: true, text: ({ nominal, i }) => fmtEur(nominal.nwBuy[i]), csv: ({ nominal, i }) => nominal.nwBuy[i].toFixed(2) },
+  { label: t.colNwRent, csvEur: true, text: ({ nominal, i }) => fmtEur(nominal.nwRent[i]), csv: ({ nominal, i }) => nominal.nwRent[i].toFixed(2) },
+  {
+    label: t.colDiff,
+    csvEur: true,
+    className: ({ nominal, i }) => (nominal.nwBuy[i] >= nominal.nwRent[i] ? 'amort-pos' : 'amort-neg'),
+    text: ({ nominal, i }) => fmtSignedEur(nominal.nwBuy[i] - nominal.nwRent[i]),
+    csv: ({ nominal, i }) => (nominal.nwBuy[i] - nominal.nwRent[i]).toFixed(2),
+  },
+  { label: t.colProperty, csvEur: true, text: ({ nominal, i }) => fmtEur(nominal.propertyValue[i]), csv: ({ nominal, i }) => nominal.propertyValue[i].toFixed(2) },
+  { label: t.colLoan, csvEur: true, text: ({ nominal, i }) => fmtEur(nominal.loanBalance[i]), csv: ({ nominal, i }) => nominal.loanBalance[i].toFixed(2) },
+  { label: t.colBuyPf, csvEur: true, text: ({ nominal, i }) => fmtEur(nominal.buyPortfolio[i]), csv: ({ nominal, i }) => nominal.buyPortfolio[i].toFixed(2) },
+  { label: t.colRentPf, csvEur: true, text: ({ nominal, i }) => fmtEur(nominal.rentPortfolio[i]), csv: ({ nominal, i }) => nominal.rentPortfolio[i].toFixed(2) },
+  { label: t.colKaution, csvEur: true, text: ({ nominal, i }) => fmtEur(nominal.kautionValue[i]), csv: ({ nominal, i }) => nominal.kautionValue[i].toFixed(2) },
+  { label: t.colCumBuy, csvEur: true, text: ({ nominal, i }) => fmtEur(nominal.buyCumCost[i]), csv: ({ nominal, i }) => nominal.buyCumCost[i].toFixed(2) },
+  { label: t.colCumRent, csvEur: true, text: ({ nominal, i }) => fmtEur(nominal.rentCumCost[i]), csv: ({ nominal, i }) => nominal.rentCumCost[i].toFixed(2) },
+];
+
 /** Yearly amortization: % of each year's payment going to interest vs principal,
  *  plus the full yearly table (payments, interest, regular amortization,
  *  Sondertilgung, remaining balance). Rows stop when the loan is repaid. */
@@ -592,31 +685,18 @@ function AmortizationSection({ amort, nominal }: { amort: AmortYear[]; nominal: 
     return active.length > 0 ? active : amort;
   }, [amort]);
 
-  const exportAmortCsv = () =>
-    downloadCsv(
-      'amortization.csv',
-      [...t.amortCsvHeader],
-      rows.map((r) => [r.year, r.payment.toFixed(2), (r.payment / 12).toFixed(2), r.interest.toFixed(2), r.principal.toFixed(2), r.sondertilgung.toFixed(2), r.balanceEnd.toFixed(2)]),
-    );
+  const exportAmortCsv = () => {
+    const { header, rows: csvRows } = csvFromCols(AMORT_COLS(t), rows);
+    downloadCsv('amortization.csv', header, csvRows);
+  };
 
-  const exportAllCsv = () =>
-    downloadCsv(
-      'buy-vs-rent-yearly.csv',
-      [...t.allCsvHeader],
-      nominal.years.map((y, i) => [
-        y,
-        nominal.nwBuy[i].toFixed(2),
-        nominal.nwRent[i].toFixed(2),
-        (nominal.nwBuy[i] - nominal.nwRent[i]).toFixed(2),
-        nominal.propertyValue[i].toFixed(2),
-        nominal.loanBalance[i].toFixed(2),
-        nominal.buyPortfolio[i].toFixed(2),
-        nominal.rentPortfolio[i].toFixed(2),
-        nominal.kautionValue[i].toFixed(2),
-        nominal.buyCumCost[i].toFixed(2),
-        nominal.rentCumCost[i].toFixed(2),
-      ]),
+  const exportAllCsv = () => {
+    const { header, rows: csvRows } = csvFromCols(
+      RAW_COLS(t),
+      nominal.years.map((_, i) => ({ nominal, i })),
     );
+    downloadCsv('buy-vs-rent-yearly.csv', header, csvRows);
+  };
 
   const x = rows.map((r) => r.year);
 
@@ -670,34 +750,7 @@ function AmortizationSection({ amort, nominal }: { amort: AmortYear[]; nominal: 
       />
       <details className="amort-details">
         <summary>{t.amortSummary(rows.length)}</summary>
-        <div className="amort-table-wrap">
-          <table className="amort-table">
-            <thead>
-              <tr>
-                <th>{t.colYear}</th>
-                <th title={t.colMonthlyRateTitle}>{t.colMonthlyRate}</th>
-                <th>{t.colPayment}</th>
-                <th>{t.colInterest}</th>
-                <th>{t.colAmortization}</th>
-                <th>Sondertilgung</th>
-                <th>{t.colBalance}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.year}>
-                  <td>{r.year}</td>
-                  <td>{r.payment > 0.005 ? `${fmtEur(r.payment / 12)}${t.perMonth}` : '—'}</td>
-                  <td>{fmtEur(r.payment)}</td>
-                  <td className="amort-neg">{fmtEur(r.interest)}</td>
-                  <td className="amort-pos">{fmtEur(r.principal)}</td>
-                  <td className="amort-sonder">{fmtEur(r.sondertilgung)}</td>
-                  <td>{fmtEur(r.balanceEnd)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable cols={AMORT_COLS(t)} rows={rows} rowKey={(r) => r.year} />
       </details>
     </section>
   );
@@ -787,44 +840,11 @@ function RawDataTable({ nominal }: { nominal: ScenarioResult }): JSX.Element {
   return (
     <details className="amort-details raw-details">
       <summary>{t.rawSummary(nominal.years.length)}</summary>
-      <div className="amort-table-wrap">
-        <table className="amort-table">
-          <thead>
-            <tr>
-              <th>{t.colYear}</th>
-              <th>{t.colNwBuy}</th>
-              <th>{t.colNwRent}</th>
-              <th>{t.colDiff}</th>
-              <th>{t.colProperty}</th>
-              <th>{t.colLoan}</th>
-              <th>{t.colBuyPf}</th>
-              <th>{t.colRentPf}</th>
-              <th>{t.colKaution}</th>
-              <th>{t.colCumBuy}</th>
-              <th>{t.colCumRent}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {nominal.years.map((y, i) => (
-              <tr key={y}>
-                <td>{y}</td>
-                <td>{fmtEur(nominal.nwBuy[i])}</td>
-                <td>{fmtEur(nominal.nwRent[i])}</td>
-                <td className={nominal.nwBuy[i] >= nominal.nwRent[i] ? 'amort-pos' : 'amort-neg'}>
-                  {fmtSignedEur(nominal.nwBuy[i] - nominal.nwRent[i])}
-                </td>
-                <td>{fmtEur(nominal.propertyValue[i])}</td>
-                <td>{fmtEur(nominal.loanBalance[i])}</td>
-                <td>{fmtEur(nominal.buyPortfolio[i])}</td>
-                <td>{fmtEur(nominal.rentPortfolio[i])}</td>
-                <td>{fmtEur(nominal.kautionValue[i])}</td>
-                <td>{fmtEur(nominal.buyCumCost[i])}</td>
-                <td>{fmtEur(nominal.rentCumCost[i])}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        cols={RAW_COLS(t)}
+        rows={nominal.years.map((_, i) => ({ nominal, i }))}
+        rowKey={({ nominal, i }) => nominal.years[i]}
+      />
     </details>
   );
 }

@@ -55,8 +55,3 @@ function subscribe(f: () => void): () => void {
 export function useLang(): Lang {
   return useSyncExternalStore(subscribe, getLang);
 }
-
-/** Pick the entry for the active language (falls back to the English string). */
-export function pick(lang: Lang, en: string, de: string | undefined): string {
-  return lang === 'de' && de ? de : en;
-}

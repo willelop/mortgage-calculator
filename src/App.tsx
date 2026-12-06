@@ -15,7 +15,6 @@ import { RunsBar } from './ui/RunsBar';
 import { Warnings } from './ui/Warnings';
 import { Logo } from './ui/Logo';
 import { initialTheme, applyTheme, Theme } from './theme';
-import { fmtEur } from './format';
 import { useLang, setLang } from './i18n';
 import {
   applyPreset, PRESETS, fromLocation, fromLocationAsync, toShareUrlAsync,
@@ -149,6 +148,18 @@ export default function App(): JSX.Element {
   const [nominal, setNominal] = useState<ScenarioResult | null>(null);
   const [mc, setMc] = useState<McResult | null>(null);
   const [sens, setSens] = useState<SensitivityResult | null>(null);
+
+  // The "what a run produces" pipeline in one place: deterministic scenario +
+  // sensitivity. Every state-apply / run path funnels through these two.
+  const refresh = useCallback((s: ParamState) => {
+    setNominal(runScenario(s));
+    setSens(sensitivityAnalysis(s));
+  }, []);
+  const applyState = useCallback((s: ParamState) => {
+    setState(s);
+    refresh(s);
+    setMc(null);
+  }, [refresh]);
   const [mcRuns, setMcRuns] = useState(1000);
   const [seed, setSeed] = useState(42);
   // one run flow (roadmap 2e): ± Randomness toggle decides whether ▶ Run also
@@ -249,9 +260,7 @@ export default function App(): JSX.Element {
     let alive = true;
     fromLocationAsync().then((s) => {
       if (alive && s) {
-        setState(s);
-        setNominal(runScenario(s));
-        setSens(sensitivityAnalysis(s));
+        applyState(s);
         showToast(t.sharedLoaded);
       }
     });
@@ -312,8 +321,7 @@ export default function App(): JSX.Element {
       if (msg.type === 'done') {
         if (msg.id === runIdRef.current) {
           setMc(msg.result ?? null);
-          setNominal(runScenario(stateRef.current));
-          setSens(sensitivityAnalysis(stateRef.current));
+          refresh(stateRef.current);
           setMainTab('results');
         }
         setMcProgress(null);
@@ -322,7 +330,7 @@ export default function App(): JSX.Element {
       }
       if (msg.type === 'error') {
         if (msg.error && msg.error !== 'cancelled') {
-          setErrorMsg(`${msg.error.includes('Monte Carlo failed') ? msg.error : t.mcFailed + msg.error}`);
+          setErrorMsg(t.mcFailed + msg.error);
         }
         setMcProgress(null);
         setRunning(null);
@@ -340,8 +348,7 @@ export default function App(): JSX.Element {
 
   useEffect(() => {
     // Run the nominal scenario once on load so the user sees something immediately.
-    setNominal(runScenario(state));
-    setSens(sensitivityAnalysis(state));
+    refresh(state);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -377,12 +384,11 @@ export default function App(): JSX.Element {
   const runNominal = useCallback(() => {
     setRunning('nominal');
     setTimeout(() => {
-      setNominal(runScenario(state));
-      setSens(sensitivityAnalysis(state));
+      refresh(state);
       setRunning(null);
       setMainTab('results');
     }, 10);
-  }, [state]);
+  }, [state, refresh]);
 
   const runMc = useCallback(() => {
     // Sync fallback (no Worker support): run inline as before.
@@ -392,8 +398,7 @@ export default function App(): JSX.Element {
         try {
           const res = runMonteCarlo(state, { runs: mcRuns, seed });
           setMc(res);
-          setNominal(runScenario(state));
-          setSens(sensitivityAnalysis(state));
+          refresh(state);
           setMainTab('results');
         } finally {
           setRunning(null);
@@ -405,7 +410,7 @@ export default function App(): JSX.Element {
     setMcProgress(0);
     const id = ++runIdRef.current;
     getWorker().postMessage({ type: 'run', id, state, runs: mcRuns, seed });
-  }, [state, mcRuns, seed, getWorker]);
+  }, [state, mcRuns, seed, getWorker, refresh]);
 
   // the single ▶ Run action (roadmap 2e): deterministic always, MC on top when
   // the ± Randomness toggle is on (both paths recompute nominal + sensitivity)
@@ -453,11 +458,7 @@ export default function App(): JSX.Element {
     }
     const p = PRESETS.find((x) => x.name === name);
     if (p) {
-      const next = applyPreset(state, p);
-      setState(next);
-      setNominal(runScenario(next));
-      setSens(sensitivityAnalysis(next));
-      setMc(null);
+      applyState(applyPreset(state, p));
     }
   };
 
@@ -491,10 +492,7 @@ export default function App(): JSX.Element {
   const loadScenario = (name: string) => {
     const s = localStorageLoad(name);
     if (s) {
-      setState(s);
-      setNominal(runScenario(s));
-      setSens(sensitivityAnalysis(s));
-      setMc(null);
+      applyState(s);
       showToast(t.loadedToast(name));
     }
   };
@@ -507,13 +505,9 @@ export default function App(): JSX.Element {
       setCompareName(null);
       showToast(t.clearedToast);
     } else if (confirmAction === 'reset') {
-      const next = defaultState();
-      setState(next);
+      applyState(defaultState());
       setPreset('');
       clearTouched(); // fresh start: the needed-dots come back (roadmap 2f)
-      setNominal(runScenario(next));
-      setSens(sensitivityAnalysis(next));
-      setMc(null);
       showToast(t.resetToast);
     }
     setConfirmAction(null);

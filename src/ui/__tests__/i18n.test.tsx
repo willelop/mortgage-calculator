@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 /**
  * i18n tests — DE/EN toggle: English stays the default (tests & legacy users),
  * switching to German localizes labels, tabs and toolbar; choice persists.

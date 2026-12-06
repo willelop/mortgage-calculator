@@ -3,7 +3,7 @@
  * runs runScenario N times, and aggregates results.
  */
 
-import { ParamState, PARAM_DEFS, McSpec } from './params';
+import { ParamState, PARAM_DEFS, PARAM_MAP, McSpec } from './params';
 import { runScenario, YearlyShocks } from './simulate';
 
 // ---------------------------------------------------------------------------
@@ -132,10 +132,11 @@ export function runMonteCarlo(state: ParamState, opts: McOptions): McResult {
   const rand = mulberry32(opts.seed);
   const N = Math.max(1, Math.round(opts.runs));
 
-  const rhoSP = clamp(state.values['corr_stocks_property'] ?? 0.3, -0.99, 0.99);
-  const rhoSI = clamp(state.values['corr_stocks_inflation'] ?? 0.2, -0.99, 0.99);
-  const rhoRI = clamp(state.values['corr_rent_inflation'] ?? 0.9, -0.99, 0.99);
-  const H = Math.max(1, Math.round(state.values['horizon_years'] ?? 25));
+  // fallbacks come from the registry so a default change in params.ts applies here too
+  const rhoSP = clamp(state.values['corr_stocks_property'] ?? PARAM_MAP['corr_stocks_property'].default, -0.99, 0.99);
+  const rhoSI = clamp(state.values['corr_stocks_inflation'] ?? PARAM_MAP['corr_stocks_inflation'].default, -0.99, 0.99);
+  const rhoRI = clamp(state.values['corr_rent_inflation'] ?? PARAM_MAP['corr_rent_inflation'].default, -0.99, 0.99);
+  const H = Math.max(1, Math.round(state.values['horizon_years'] ?? PARAM_MAP['horizon_years'].default));
 
   const runningState: ParamState = { values: { ...state.values }, on: { ...state.on }, mc: state.mc };
 
@@ -265,27 +266,3 @@ function percentileBands(all: number[][]): PercentileBands {
   return out;
 }
 
-export function pearson(xs: number[], ys: number[]): number {
-  const n = Math.min(xs.length, ys.length);
-  if (n < 3) return 0;
-  let sx = 0;
-  let sy = 0;
-  for (let i = 0; i < n; i++) {
-    sx += xs[i];
-    sy += ys[i];
-  }
-  const mx = sx / n;
-  const my = sy / n;
-  let sxy = 0;
-  let sxx = 0;
-  let syy = 0;
-  for (let i = 0; i < n; i++) {
-    const dx = xs[i] - mx;
-    const dy = ys[i] - my;
-    sxy += dx * dy;
-    sxx += dx * dx;
-    syy += dy * dy;
-  }
-  if (sxx === 0 || syy === 0) return 0;
-  return sxy / Math.sqrt(sxx * syy);
-}

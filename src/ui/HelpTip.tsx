@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { COMPACT_QUERY } from './use-media-query';
 
 /** "?" mark with a tooltip explaining the parameter.
  *  Desktop: hover/focus shows it (CSS, unchanged); click nudges if near edge.
@@ -35,7 +36,7 @@ export function HelpTip({ text }: { text: string }): JSX.Element {
 
   useLayoutEffect(() => {
     if (!open || !tipRef.current) return;
-    if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 720px)').matches) {
+    if (typeof window !== 'undefined' && window.matchMedia?.(COMPACT_QUERY).matches) {
       setNudgeX(0);
       return;
     }

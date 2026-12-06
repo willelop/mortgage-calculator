@@ -201,20 +201,15 @@ select:focus, input[type='number']:focus {
   font-size: 0.72rem; font-weight: 600;
   color: var(--muted);
 }
-.run-group:first-child .run-group-label::before {
-  content: '●';
-  color: var(--accent);
-  font-size: 0.6rem;
-  vertical-align: 1px;
-  margin-right: 6px;
-}
+.run-group:first-child .run-group-label::before,
 .run-group:last-child .run-group-label::before {
   content: '●';
-  color: var(--info);
   font-size: 0.6rem;
   vertical-align: 1px;
   margin-right: 6px;
 }
+.run-group:first-child .run-group-label::before { color: var(--accent); }
+.run-group:last-child .run-group-label::before { color: var(--info); }
 
 .toast {
   position: fixed; top: 16px; right: 16px;
@@ -372,12 +367,12 @@ select:focus, input[type='number']:focus {
   align-items: center;
   gap: 6px;
   flex: 0 0 auto;
+  flex-wrap: wrap; /* slider wraps under the value input (roadmap 4b) */
 }
 .param-input input[type='number'] { width: 105px; text-align: right; font-variant-numeric: tabular-nums; }
 .param-input .unit { color: var(--muted); font-size: 0.75rem; min-width: 34px; }
 .param-input .switch { display: flex; align-items: center; gap: 6px; }
 /* slider under the value input (roadmap 4b) */
-.param-input { flex-wrap: wrap; }
 .param-input .param-slider { flex-basis: 100%; width: 100%; margin-top: 6px; --slider-size: 4px; }
 
 .mc-toggle {
@@ -717,15 +712,13 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 28px; }
   align-items: center;
   flex: 0 0 auto;
 }
-/* the "?" is a real button now: reset the chrome it inherits */
+/* the "?" is a real button: reset the inherited chrome, then style the mark */
 .help-tip .help-mark {
   font: inherit;
   border: none;
   background: transparent;
   padding: 0;
   cursor: pointer;
-}
-.help-tip .help-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;

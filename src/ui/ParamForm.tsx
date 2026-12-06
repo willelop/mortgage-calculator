@@ -6,6 +6,7 @@ import {
 } from '../engine/params';
 import { useLang } from '../i18n';
 import { ValueBox, makeSetter, type Setter } from './ValueBox';
+import { useIsCompact } from './use-media-query';
 
 interface Props {
   state: ParamState;
@@ -18,15 +19,7 @@ const SECTIONS: FormTab[] = FORM_GROUPS.map((f) => f.key);
 
 export function ParamForm({ state, onChange }: Props): JSX.Element {
   const lang = useLang();
-  const [compact, setCompact] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 720px)').matches,
-  );
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 720px)');
-    const onChangeMq = (e: MediaQueryListEvent) => setCompact(e.matches);
-    mq.addEventListener('change', onChangeMq);
-    return () => mq.removeEventListener('change', onChangeMq);
-  }, []);
+  const compact = useIsCompact();
 
   const set: Setter = makeSetter(state, onChange);
 

@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { chartColors } from '../theme';
+import { useIsCompact } from './use-media-query';
 
 interface PlotProps {
   data: unknown[];
@@ -29,19 +30,10 @@ export function Plot({ data, layout, height = 380, ariaLabel, ariaDescription }:
   const ref = useRef<HTMLDivElement>(null);
   const plotlyRef = useRef<PlotlyModule | null>(null);
   const descId = React.useId();
-  const key = JSON.stringify(data) + JSON.stringify(layout) + document.documentElement.dataset.theme;
 
   // phones: cap the chart height so a figure never exceeds the viewport;
   // reactive to rotation via matchMedia instead of a render-time snapshot
-  const [compact, setCompact] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 720px)').matches,
-  );
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 720px)');
-    const onChange = (e: MediaQueryListEvent) => setCompact(e.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
+  const compact = useIsCompact();
 
   const effectiveHeight = compact ? Math.min(height, 300) : height;
 
@@ -82,7 +74,7 @@ export function Plot({ data, layout, height = 380, ariaLabel, ariaDescription }:
       : { responsive: true, displayModeBar: false };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     plotly.react(el, data as any[], themed as any, config);
-  }, [data, layout, key, compact]);
+  }, [data, layout, compact]);
 
   // load the (cached) module once, then render
   useEffect(() => {

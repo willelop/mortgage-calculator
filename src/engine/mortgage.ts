@@ -210,6 +210,9 @@ export function effectiveRatePct(disbursed: number, monthlyPayment: number, bala
  * German bank pricing (Beleihungsauslauf):
  *   ≤ 60 % → best rate;  60–80 % → +0.25 pp;  > 80 % → +0.6 pp
  */
+/** LTV-based pricing surcharge in %-points. KEEP IN SYNC: the thresholds and
+ *  surcharges are restated in the ltv_rate_surcharge help texts (params.ts EN
+ *  + params-de.ts DE). */
 export function ltvSurchargePct(ltv: number): number {
   if (ltv > 0.8) return 0.6;
   if (ltv > 0.6) return 0.25;

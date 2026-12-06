@@ -5,9 +5,11 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   plugins: [react()],
   base: './',
-  // vitest: keep the Playwright e2e specs out of the unit-test run (roadmap 3a)
+  // vitest: keep the Playwright e2e specs out of the unit-test run (roadmap 3a);
+  // UI tests run in jsdom via path glob — no per-file `@vitest-environment` pragma needed
   test: {
     exclude: ['**/node_modules/**', '**/dist/**', 'e2e/**'],
+    environmentMatchGlobs: [['src/ui/**', 'jsdom']],
   },
   build: {
     rollupOptions: {
