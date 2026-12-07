@@ -301,7 +301,6 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
   // driver accounting (results.drivers)
   let netFreed = 0; // net cash the renter invested (positive) / withdrew (negative)
   let ownerRecurringTotal = 0; // Grundsteuer, Hausgeld, maintenance, insurance…
-  let kautionTopUps = 0; // net kaution deposits on top of the initial one
 
   // cumulative index factors (correct compounding across shocked years)
   let costIdx = 1;
@@ -376,10 +375,11 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
       // Kaution top-up: when rent grows, the deposit must be topped up to
       // 3× the new cold rent — funded out of pocket, exactly like the buy
       // branch funds its lump-sum maintenance (and refunded if it shrinks).
+      // The Kaution is a refundable ASSET (tracked in kautionValue and part of
+      // nwRent), so it is deliberately NOT part of the rentCumCost series
+      // (roadmap v5 1b): costs are money gone, deposits come back.
       const kautionDelta = kaution - yctx.kaution;
       if (kautionDelta !== 0) {
-        cumRent += kautionDelta;
-        kautionTopUps += kautionDelta;
         flow(rentPortfolio, -kautionDelta);
       }
 

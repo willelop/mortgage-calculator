@@ -47,7 +47,7 @@ portfolio is over-taxed more).
 default-scenario terminal diff is re-printed in the commit body so the drift
 is on record.
 
-### 1b. Kaution is not a cost — stop counting top-ups in the cum-cost series
+### 1b. Kaution is not a cost — stop counting top-ups in the cum-cost series (Done 2026-12: kautionDelta no longer added to cumRent; kautionTopUps removed; test asserts rent = spend only and kaution asset still tracked)
 
 The Kaution (3× cold rent, refundable deposit) is an asset: it sits in
 `nwRent` and comes back at move-out. Yet `simulate.ts` adds every Kaution

@@ -250,16 +250,17 @@ describe('rent growth mode — fixed rate vs inflation-linked', () => {
     s.values.rent_increase = 2; // 2 % p.a.
     const res = runScenario(s);
 
+    // rentCumCost is housing spend only — the refundable Kaution (an asset,
+    // tracked in kautionValue) is excluded, including its growth top-ups
+    // (roadmap v5 1b).
     const g = 1.02;
     let cum = 0;
-    let kaution = 3 * 1000;
     for (let y = 1; y <= 10; y++) {
-      const rentY = 12 * 1000 * Math.pow(g, y);
-      const newKaution = 3 * 1000 * Math.pow(g, y);
-      cum += rentY + (newKaution - kaution);
-      kaution = newKaution;
+      cum += 12 * 1000 * Math.pow(g, y);
       expect(res.rentCumCost[y]).toBeCloseTo(cum, 6);
     }
+    // the kaution asset still tracks 3× the grown cold rent
+    expect(res.kautionValue[10]).toBeCloseTo(3 * 1000 * Math.pow(g, 10), 6);
   });
 
   it('linked deterministic mode uses inflation, not the fixed-rate input', () => {
