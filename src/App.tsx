@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MantineProvider, Button, Modal, SegmentedControl, TextInput } from '@mantine/core';
+import { MantineProvider, Button, SegmentedControl } from '@mantine/core';
+import { SaveModal, ShareModal, ConfirmModal, ErrorModal } from './ui/AppModals';
 import { mantineTheme } from './ui/mantine-theme';
 import { STR } from './ui/app-strings';
 import { ParamState, defaultState, switchOn, num } from './engine/params';
@@ -418,119 +419,50 @@ export default function App(): JSX.Element {
         <span>{t.footer}</span>
       </footer>
 
-      <Modal
+      <SaveModal
         opened={saveModalOpen}
         onClose={() => setSaveModalOpen(false)}
         title={t.saveModalTitle}
-        transitionProps={{ duration: 0 }}
-        centered
-      >
-        <form onSubmit={confirmSaveScenario} className="modal-stack">
-          <TextInput
-            label={t.scenarioName}
-            value={saveNameDraft}
-            onChange={(e) => setSaveNameDraft(e.currentTarget.value)}
-            data-autofocus
-          />
-          <div className="modal-actions">
-            <Button variant="default" onClick={() => setSaveModalOpen(false)}>
-              {t.cancel}
-            </Button>
-            <Button type="submit" variant="filled" color="brand" disabled={!saveNameDraft.trim()}>
-              {t.save}
-            </Button>
-          </div>
-        </form>
-        {savedNames.length > 0 && (
-          <div className="saved-list">
-            <p className="muted">{t.savedList}</p>
-            {savedNames.map((n) => (
-              <div key={n} className="saved-item">
-                <button
-                  type="button"
-                  className="saved-item-name"
-                  onClick={() => {
-                    loadScenario(n); // selects the preset too (roadmap v4 1b)
-                    setSaveModalOpen(false);
-                  }}
-                >
-                  {n}
-                </button>
-                <Button
-                  size="xs"
-                  variant="light"
-                  color="red"
-                  onClick={() => deleteSavedOne(n)}
-                  aria-label={t.deleteAria(n)}
-                >
-                  🗑
-                </Button>
-              </div>
-            ))}
-          </div>
-        )}
-      </Modal>
+        nameLabel={t.scenarioName}
+        cancelLabel={t.cancel}
+        saveLabel={t.save}
+        savedListLabel={t.savedList}
+        deleteAria={t.deleteAria}
+        draft={saveNameDraft}
+        onDraftChange={setSaveNameDraft}
+        onSubmit={confirmSaveScenario}
+        savedNames={savedNames}
+        onPick={(n) => {
+          loadScenario(n); // selects the preset too (roadmap v4 1b)
+          setSaveModalOpen(false);
+        }}
+        onDeleteOne={deleteSavedOne}
+      />
 
-      <Modal
-        opened={shareUrlModal !== null}
+      <ShareModal
+        url={shareUrlModal}
         onClose={() => setShareUrlModal(null)}
         title={t.shareTitle}
-        transitionProps={{ duration: 0 }}
-        centered
-      >
-        <div className="modal-stack">
-          <TextInput
-            readOnly
-            value={shareUrlModal ?? ''}
-            onFocus={(e) => e.currentTarget.select()}
-            aria-label={t.sharedLinkAria}
-          />
-          <div className="modal-actions">
-            <Button variant="default" onClick={() => setShareUrlModal(null)}>
-              {t.close}
-            </Button>
-          </div>
-        </div>
-      </Modal>
+        closeLabel={t.close}
+        linkAria={t.sharedLinkAria}
+      />
 
-      <Modal
+      <ConfirmModal
         opened={confirmAction !== null}
         onClose={() => setConfirmAction(null)}
-        title={
-          confirmAction === 'clearSaved' ? t.clearConfirmTitle : t.resetConfirmTitle
-        }
-        transitionProps={{ duration: 0 }}
-        centered
-      >
-        <div className="modal-stack">
-          <p className="muted" style={{ margin: 0 }}>
-            {confirmAction === 'clearSaved' ? t.clearConfirmBody : t.resetConfirmBody}
-          </p>
-          <div className="modal-actions">
-            <Button variant="default" onClick={() => setConfirmAction(null)}>
-              {t.cancel}
-            </Button>
-            <Button variant="filled" color={confirmAction === 'clearSaved' ? 'red' : 'brand'} onClick={executeConfirmedAction}>
-              {confirmAction === 'clearSaved' ? t.delete : t.reset}
-            </Button>
-          </div>
-        </div>
-      </Modal>
+        onConfirm={executeConfirmedAction}
+        title={confirmAction === 'clearSaved' ? t.clearConfirmTitle : t.resetConfirmTitle}
+        body={confirmAction === 'clearSaved' ? t.clearConfirmBody : t.resetConfirmBody}
+        cancelLabel={t.cancel}
+        actionLabel={confirmAction === 'clearSaved' ? t.delete : t.reset}
+        destructive={confirmAction === 'clearSaved'}
+      />
 
-      <Modal
-        opened={errorMsg !== null}
+      <ErrorModal
+        message={errorMsg}
         onClose={() => setErrorMsg(null)}
         title={t.errorTitle}
-        transitionProps={{ duration: 0 }}
-        centered
-      >
-        <div className="modal-stack">
-          <p style={{ margin: 0 }}>{errorMsg}</p>
-          <div className="modal-actions">
-            <Button variant="default" onClick={() => setErrorMsg(null)}>OK</Button>
-          </div>
-        </div>
-      </Modal>
+      />
     </div>
     </MantineProvider>
   );

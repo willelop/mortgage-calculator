@@ -92,7 +92,7 @@ belong in `src/engine/`, where they are unit-testable and reusable.
 **Done when:** App.tsx contains no `ltvSurchargePct` / annuity math; new unit
 tests green; full gate green.
 
-### 1e. Extract `src/ui/AppModals.tsx`
+### 1e. Extract `src/ui/AppModals.tsx` — (Done 2026-12)
 
 The four `<Modal>`s (save, share link, confirm, error) repeat the same shell,
 `.modal-stack` and `.modal-actions` markup four times.
