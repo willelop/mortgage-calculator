@@ -186,7 +186,7 @@ rent side, help text DE/EN, test.
 **Done when:** default scenario unchanged (yield 0); yield 2 % shifts
 `nwRent` terminal up by the compounded kaution interest; full gate green.
 
-### 3b. Help-text accuracy notes (no engine change)
+### 3b. Help-text accuracy notes (no engine change) (Done 2026-12: makler help corrected to the 50/50 split (was buyer-only — outdated), sondertilgung help documents the December application and typical 5 % cap; both EN+DE)
 
 1. `makler_rate` help: mention the post-2020 50/50 buyer/seller split (buyer
    typically pays ~1.785 % of the 3.57 %) so users don't double-count.

@@ -50,7 +50,7 @@ const DE_LABELS: Record<string, { label?: string; help?: string }> = {
   },
   makler_rate: {
     label: 'Maklerprovision',
-    help: '% vom Kaufpreis; je nach Region unterschiedlich (seit 2020 trägt sie der Käufer).',
+    help: '% vom Kaufpreis, Käuferanteil — seit Ende 2020 teilen Käufer und Verkäufer die Provision 50/50, 3,57 % ist also die Hälfte der üblichen 7,14 %. Je nach Bundesland unterschiedlich.',
   },
   renovation_budget: {
     label: 'Renovierungs-/Modernisierungsbudget',
@@ -160,7 +160,7 @@ const DE_LABELS: Record<string, { label?: string; help?: string }> = {
   },
   sondertilgung_pct: {
     label: 'Sondertilgung — % des Darlehens / Jahr',
-    help: 'Zusätzliche Tilgung in % des ursprünglichen Darlehens pro Jahr. Standard 0 = keine Sondertilgung; in Optionen aktivieren.',
+    help: 'Zusätzliche Tilgung in % des ursprünglichen Darlehens pro Jahr. Im Modell wird sie einmal jährlich im Dezember ausgeübt. Reale Verträge begrenzen sie meist (oft 5 %) und schließen sie in den ersten Jahren teils aus — Beträge über deiner Kappungseinstellung werden im Ergebnis gewarnt. Standard 0 = keine Sondertilgung; in Optionen aktivieren.',
   },
   sondertilgung_eur: {
     label: 'Sondertilgung — fester Betrag / Jahr',
