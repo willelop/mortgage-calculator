@@ -3,12 +3,13 @@ import { ScenarioResult } from '../engine/simulate';
 import { McResult } from '../engine/monte-carlo';
 import { SensitivityResult } from '../engine/sensitivity';
 import { fmtEur, fmtSignedEur, fmtPct } from '../format';
-import { PARAM_MAP, labelOf } from '../engine/params';
 import { useLang } from '../i18n';
 import { STR } from './results-strings';
-import { Plot } from './Plot';
-import { chartLayout, yearAxisTitle } from './chart-layout';
-import { COLORS, Stat } from './charts/shared';
+import { Stat } from './charts/shared';
+import { ChartCard, ChartSpec } from './charts/ChartCard';
+import { NetWorthChart } from './charts/NetWorthChart';
+import { cumCostChartSpec } from './charts/CumCostChart';
+import { sensitivityChartSpec } from './charts/SensitivityChart';
 import { MonteCarloResults } from './charts/MonteCarloResults';
 import { AmortizationSection } from './charts/AmortizationSection';
 import { DriversCard } from './charts/DriversCard';
@@ -22,12 +23,11 @@ interface Props {
 }
 
 /** Results column: a composition shell. The cards and charts live in
- *  src/ui/charts/ (roadmap v4 2b); hooks stay above the early return
+ *  src/ui/charts/ (roadmap v4 2b/2c); hooks stay above the early return
  *  (the guarded invariant — see .agents/instructions/ui.md). */
 export function Results({ nominal, mc, sens, inflationPct }: Props): JSX.Element | null {
   const lang = useLang();
   const t = STR[lang];
-  const de = lang === 'de';
   const [realTerms, setRealTerms] = React.useState(false);
 
   /** deflate a value at year index i when real terms are selected */
@@ -42,11 +42,15 @@ export function Results({ nominal, mc, sens, inflationPct }: Props): JSX.Element
 
   const termsNote = realTerms ? t.realNote(fmtPct(inf)) : t.nominalNote;
 
-  const nwBuyShown = nominal.nwBuy.map(deflate);
-  const nwRentShown = nominal.nwRent.map(deflate);
-
   const yearOf = (y: number | null) =>
     y !== null ? t.year(y) : t.notInHorizon;
+
+  // the plain chart cards, data-driven (roadmap v4 2c): each spec is built by
+  // its own module under charts/ and rendered by the generic ChartCard
+  const plainCharts: ChartSpec[] = [
+    cumCostChartSpec(nominal, lang),
+    ...(sens && sens.rows.length > 0 ? [sensitivityChartSpec(sens, lang)] : []),
+  ];
 
   return (
     <div className="results">
@@ -94,31 +98,7 @@ export function Results({ nominal, mc, sens, inflationPct }: Props): JSX.Element
             />
           )}
         </div>
-        <Plot
-          ariaLabel={t.chartNetWorthLabel}
-          ariaDescription={t.chartNetWorthDesc(H, fmtSignedEur(nominal.terminalDiff))}
-          data={[
-            {
-              x: nominal.years,
-              y: nwBuyShown,
-              name: t.buy,
-              mode: 'lines',
-              line: { color: COLORS.buy, width: 3 },
-            },
-            {
-              x: nominal.years,
-              y: nwRentShown,
-              name: t.rent,
-              mode: 'lines',
-              line: { color: COLORS.rent, width: 3 },
-            },
-          ]}
-          layout={chartLayout({
-            xTitle: yearAxisTitle(lang),
-            yTitle: t.netWorthYTitle(realTerms ? t.netWorthYTitleReal : ''),
-            yTickFormat: ',.0f',
-          })}
-        />
+        <NetWorthChart nominal={nominal} deflate={deflate} realTerms={realTerms} />
         <RawDataTable nominal={nominal} />
       </section>
 
@@ -126,86 +106,11 @@ export function Results({ nominal, mc, sens, inflationPct }: Props): JSX.Element
 
       <DriversCard drivers={nominal.drivers} nominal={nominal} />
 
-      <section className="card">
-        <h2>{t.cumCostTitle}</h2>
-        <Plot
-          ariaLabel={t.cumCostLabel}
-          ariaDescription={t.cumCostDesc}
-          data={[
-            {
-              x: nominal.years,
-              y: nominal.buyCumCost,
-              name: t.buyAllCosts,
-              mode: 'lines',
-              stackgroup: undefined,
-              line: { color: COLORS.buy },
-              fill: 'tozeroy',
-            },
-            {
-              x: nominal.years,
-              y: nominal.rentCumCost,
-              name: t.rentAllCosts,
-              mode: 'lines',
-              line: { color: COLORS.rent },
-              fill: 'tozeroy',
-            },
-          ]}
-          layout={chartLayout({
-            xTitle: yearAxisTitle(lang),
-            yTitle: t.cumCostYTitle,
-            yTickFormat: ',.0f',
-          })}
-        />
-      </section>
+      {plainCharts.map((spec) => (
+        <ChartCard key={spec.title} {...spec} />
+      ))}
 
       {mc && <MonteCarloResults mc={mc} deflate={deflate} realTerms={realTerms} inflationPct={inflationPct} />}
-
-      {sens && sens.rows.length > 0 && (
-        <section className="card">
-          <h2>{t.sensTitle}</h2>
-          <p className="muted">
-            {t.sensDesc}
-            {fmtSignedEur(sens.baseDiff)}.
-          </p>
-          <Plot
-            ariaLabel={t.sensLabel}
-            ariaDescription={t.sensAriaDesc}
-            height={Math.max(240, Math.min(sens.rows.length, 14) * 34)}
-            data={[
-              {
-                type: 'bar',
-                orientation: 'h',
-                y: sens.rows.map((r) => sensRowLabel(r, de)),
-                x: sens.rows.map((r) => r.diffAtLow),
-                name: t.lowEnd,
-                marker: { color: '#c05621' },
-              },
-              {
-                type: 'bar',
-                orientation: 'h',
-                y: sens.rows.map((r) => sensRowLabel(r, de)),
-                x: sens.rows.map((r) => r.diffAtHigh),
-                name: t.highEnd,
-                marker: { color: '#1a7f4b' },
-              },
-            ]}
-            layout={chartLayout({
-              xTitle: t.sensXTitle,
-              xTickFormat: ',.0f',
-              margin: { l: 260 },
-              hoverX: false,
-              extra: { barmode: 'overlay', opacity: 0.85, yaxis: { automargin: true } },
-            })}
-          />
-        </section>
-      )}
     </div>
   );
-}
-
-/** Sensitivity rows carry the English label from the engine; localize via the param key. */
-function sensRowLabel(r: { key: string; label: string }, de: boolean): string {
-  const def = PARAM_MAP[r.key];
-  if (!def) return r.label;
-  return labelOf(def, de ? 'de' : 'en');
 }

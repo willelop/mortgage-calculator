@@ -130,7 +130,7 @@ re-export shim left behind.
 **Done when:** Results.tsx is a composition shell only (<300 lines); smoke +
 results tests green; full gate green.
 
-### 2c. Data-driven chart list
+### 2c. Data-driven chart list (Done 2026-12: ChartSpec + generic ChartCard; spec builders in charts/CumCostChart.tsx and charts/SensitivityChart.tsx take lang, note field carries the sens baseline paragraph)
 
 The six `<Plot>` call sites become entries in a typed config array rendered by
 one generic `ChartCard` (continuing the `chart-layout.ts` pattern from v3
