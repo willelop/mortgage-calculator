@@ -233,6 +233,27 @@ describe('runScenario — smoke & invariants', () => {
     // default (yield 0) reproduces the plain kaution path
     expect(plain.kautionValue[H]).toBeCloseTo(3 * defaultState().values.rent_cold * Math.pow(g, H), 4);
   });
+
+  it('follow-up financing: payment, implied tilgung and full-term rows (roadmap v5.1)', () => {
+    const res = runScenario(defaultState()); // fixed 10 y, term 30 y, horizon 25 y
+    // the amortization extends to the full loan term; the loan is repaid there
+    expect(res.amortization.length).toBe(30);
+    expect(res.amortization[29].balanceEnd).toBeLessThan(1);
+    // net-worth series stay horizon-sized
+    expect(res.nwBuy).toHaveLength(26);
+    // follow-up payment = the re-anchored monthly rate of year 11
+    const y11 = res.amortization[10];
+    expect(res.followupPayment).toBeCloseTo(y11.payment / 12, 4);
+    // implied tilgung: (payment − interest) / original loan, annualized
+    expect(res.followupTilgungPct).toBeCloseTo(((y11.payment - y11.interest) / res.loanAmount) * 100, 4);
+    // totalInterest stays a horizon total (25 y), not the extended schedule
+    const horizonInterest = res.amortization.slice(0, 25).reduce((a, r) => a + r.interest, 0);
+    expect(res.totalInterest).toBeCloseTo(horizonInterest, 4);
+    // no follow-up when the fixed period outlasts the loan
+    const s2 = defaultState();
+    s2.values.fixed_years = 35;
+    expect(runScenario(s2).followupPayment).toBeNull();
+  });
 });
 
 describe('dp_from_stocks / dp_from_bonds — custom down-payment origin', () => {

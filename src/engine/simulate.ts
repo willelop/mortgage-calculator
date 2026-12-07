@@ -73,7 +73,13 @@ export interface ScenarioResult {
   totalInterest: number;
   /** total commitment interest (Bereitstellungszinsen) paid during the draw phase; 0 without staged disbursement */
   totalCommitment: number;
-  /** yearly amortization rows (payment split into interest / principal / Sondertilgung) */
+  /** monthly payment of the follow-up financing (Anschlussfinanzierung) after the
+   *  fixed period ends — null when the fixed period outlasts the loan or the horizon */
+  followupPayment: number | null;
+  /** implied amortization rate of the first follow-up year (% of the original loan p.a.) */
+  followupTilgungPct: number | null;
+  /** yearly amortization rows (payment split into interest / principal / Sondertilgung);
+   *  extends to the full loan term when it outlasts the horizon (roadmap v5.1 follow-up) */
   amortization: AmortYear[];
   terminalDiff: number;
   breakEvenYear: number | null; // first year (label) with nwBuy >= nwRent
@@ -194,6 +200,10 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
   if (shapeNum === 1) tilgungPct = termYears > 0 ? 100 / termYears : 0; // linear: constant principal
   if (shapeNum === 3) tilgungPct = 0; // bullet: no amortization
 
+  // The schedule runs to the full loan term even when the horizon is shorter,
+  // so the amortization view shows the payoff to zero (roadmap v5.1: follow-up
+  // phase). Everything net-worth related still stops at the horizon.
+  const schedMonths = Math.max(months, termYears * 12);
   const mortgageInput = {
     loan: loanAmount,
     fixedRatePct: effFixedRatePct,
@@ -203,7 +213,7 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
     termYears,
     sondertilgungPct: v('sondertilgung_pct'),
     sondertilgungEur: v('sondertilgung_eur'),
-    months,
+    months: schedMonths,
     shape,
     graceYears: Math.round(v('grace_years') ?? 5),
     drawMonths: Math.round(v('draw_months') ?? 0),
@@ -214,6 +224,17 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
   const fixedMonths = Math.max(0, Math.round(v('fixed_years')) * 12);
   const fixationYear = Math.min(Math.round(v('fixed_years')), H);
   const restschuldAtFixation = mortgage.balance[Math.min(fixedMonths, months)];
+  // Follow-up financing (roadmap v5.1): the re-anchored monthly payment and its
+  // implied initial amortization rate (principal of the first follow-up year,
+  // % of the original loan p.a.), shown when the fixed period ends with a
+  // remaining balance inside the simulated schedule.
+  const followupExists = fixedMonths > 0 && fixedMonths < schedMonths && mortgage.balance[fixedMonths] > 0.005;
+  const followupPayment = followupExists ? mortgage.payment[fixedMonths] : null;
+  const fuEnd = Math.min(fixedMonths + 12, schedMonths);
+  const fuPrincipal =
+    mortgage.principal.slice(fixedMonths, fuEnd).reduce((a, b) => a + b, 0) -
+    mortgage.sonder.slice(fixedMonths, fuEnd).reduce((a, b) => a + b, 0);
+  const followupTilgungPct = followupExists && loanAmount > 0 ? (fuPrincipal / loanAmount) * 100 : null;
   // Effective fixed rate incl. Disagio (IRR: disbursement vs payments + Restschuld
   // at the end of the fixed period; only computed for the annuity shape). The IRR
   // runs against a Sondertilgung-FREE schedule so voluntary extra repayments
@@ -516,9 +537,13 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
     effectiveMonthlyPayment: mortgage.payment[0],
     effectiveFixedRatePct,
     nominalFixedRatePct: effFixedRatePct,
-    totalInterest: mortgage.totalInterest,
-    totalCommitment: mortgage.totalCommitment,
-    amortization: yearlyAmortization(mortgage, H),
+    // horizon totals: the schedule may run past the horizon, but the drivers
+    // and the "total interest" stat describe the simulated window only
+    totalInterest: mortgage.interest.slice(0, months).reduce((a, b) => a + b, 0),
+    totalCommitment: mortgage.commitment.slice(0, months).reduce((a, b) => a + b, 0),
+    followupPayment,
+    followupTilgungPct,
+    amortization: yearlyAmortization(mortgage, Math.max(H, termYears)),
     terminalDiff: nwBuy[last] - nwRent[last],
     breakEvenYear,
     renterDepletedYear,
@@ -531,7 +556,7 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
       sellingCosts,
       saleTax,
       principalPaid: loanAmount - mortgage.balance[Math.min(months, mortgage.balance.length - 1)],
-      totalInterest: mortgage.totalInterest,
+      totalInterest: mortgage.interest.slice(0, months).reduce((a, b) => a + b, 0),
       ownerRecurringTotal,
       rentPaidTotal: cumRent,
       freedCashNet: netFreed,

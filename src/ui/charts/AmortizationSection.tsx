@@ -1,18 +1,20 @@
 import React from 'react';
 import { ScenarioResult } from '../../engine/simulate';
 import { AmortYear } from '../../engine/mortgage';
-import { fmtEur } from '../../format';
+import { fmtEur, fmtPct } from '../../format';
 import { useLang } from '../../i18n';
 import { STR } from '../results-strings';
 import { Plot } from '../Plot';
 import { chartLayout, yearAxisTitle } from '../chart-layout';
 import { downloadCsv } from '../csv';
-import { AMORT_COLORS, AMORT_COLS, RAW_COLS, DataTable, csvFromCols } from './shared';
+import { AMORT_COLORS, AMORT_COLS, RAW_COLS, DataTable, csvFromCols, Stat } from './shared';
 
 /** Yearly amortization: % of each year's payment going to interest vs principal,
  *  plus the full yearly table (payments, interest, regular amortization,
- *  Sondertilgung, remaining balance). Rows stop when the loan is repaid.
- *  Also hosts the raw buy-vs-rent CSV export (roadmap v4 2b). */
+ *  Sondertilgung, commitment, remaining balance). Rows run to the full loan
+ *  term (when it outlasts the horizon, the payoff to zero is included);
+ *  a dotted marker marks the end of the fixed-rate period. Also hosts the raw
+ *  buy-vs-rent CSV export (roadmap v4 2b). */
 export function AmortizationSection({ amort, nominal }: { amort: AmortYear[]; nominal: ScenarioResult }): JSX.Element {
   const lang = useLang();
   const t = STR[lang];
@@ -35,6 +37,10 @@ export function AmortizationSection({ amort, nominal }: { amort: AmortYear[]; no
   };
 
   const x = rows.map((r) => r.year);
+  // dotted marker at the end of the fixed-rate period (roadmap v5.1): only
+  // when a follow-up phase actually exists inside the shown rows
+  const showFixationMarker =
+    nominal.followupPayment !== null && rows.length > 0 && nominal.fixationYear < rows[rows.length - 1].year;
 
   return (
     <section className="card">
@@ -48,6 +54,14 @@ export function AmortizationSection({ amort, nominal }: { amort: AmortYear[]; no
       <p className="muted">
         {t.amortDesc}
       </p>
+      {nominal.followupPayment !== null && (
+        <div className="keynumbers">
+          <Stat label={t.followupPayment(nominal.fixationYear)} value={`${fmtEur(nominal.followupPayment)}${t.perMonth}`} />
+          {nominal.followupTilgungPct !== null && (
+            <Stat label={t.followupTilgung} value={fmtPct(nominal.followupTilgungPct / 100)} />
+          )}
+        </div>
+      )}
       <Plot
         ariaLabel={t.amortLabel}
         ariaDescription={t.amortAriaDesc}
@@ -81,7 +95,24 @@ export function AmortizationSection({ amort, nominal }: { amort: AmortYear[]; no
           yTickFormat: ',.0f',
           margin: { l: 60 },
           bargap: 0.2,
-          extra: { barmode: 'stack' },
+          extra: {
+            barmode: 'stack',
+            ...(showFixationMarker
+              ? {
+                  shapes: [
+                    {
+                      type: 'line',
+                      x0: nominal.fixationYear,
+                      x1: nominal.fixationYear,
+                      yref: 'paper',
+                      y0: 0,
+                      y1: 1,
+                      line: { color: '#8a8f98', width: 1.5, dash: 'dot' },
+                    },
+                  ],
+                }
+              : {}),
+          },
         })}
       />
       <details className="amort-details">
