@@ -1,5 +1,5 @@
 import { ParamState, switchOn, num } from './params';
-import { loanAmountFor } from './simulate';
+import { loanAmountFor, ScenarioResult } from './simulate';
 import { ltvSurchargePct } from './mortgage';
 
 export interface SonderWarning {
@@ -11,6 +11,10 @@ export interface SonderWarning {
 export interface PaymentWarning {
   interestOnly: number;
   mp: number;
+}
+
+export interface RenterDepletedWarning {
+  year: number;
 }
 
 /** Sondertilgung above the contractual cap — flagged by App as unlikely to be
@@ -41,4 +45,11 @@ export function paymentModeWarning(state: ParamState): PaymentWarning | null {
   return mp <= interestOnly * 1.0005
     ? { interestOnly, mp }
     : null;
+}
+
+/** Renter's invested savings ran dry: from `year` on, the model assumes outside
+ *  income to cover the rent cost difference (roadmap v5 2a). Only possible when
+ *  'freed_cash_invested' is on — that is when the portfolio funds the difference. */
+export function renterDepletedWarning(res: ScenarioResult): RenterDepletedWarning | null {
+  return res.renterDepletedYear !== null ? { year: res.renterDepletedYear } : null;
 }

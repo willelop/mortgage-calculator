@@ -5,7 +5,7 @@ import { mantineTheme } from './ui/mantine-theme';
 import { STR } from './ui/app-strings';
 import { ParamState, defaultState, switchOn, num } from './engine/params';
 import { runScenario, ScenarioResult } from './engine/simulate';
-import { sondertilgungWarning, paymentModeWarning } from './engine/warnings';
+import { sondertilgungWarning, paymentModeWarning, renterDepletedWarning } from './engine/warnings';
 import { McResult } from './engine/monte-carlo';
 import { sensitivityAnalysis, SensitivityResult } from './engine/sensitivity';
 import { useMcRun } from './ui/useMcRun';
@@ -234,6 +234,8 @@ export default function App(): JSX.Element {
   // payment-mode guard: desired payment must exceed the initial interest
   // (annuity shape only — grace years are interest-only by design)
   const paymentWarning = useMemo(() => paymentModeWarning(state), [state]);
+  // renter's savings ran dry (roadmap v5 2a): derived from the last nominal run
+  const renterDepleted = useMemo(() => (nominal ? renterDepletedWarning(nominal) : null), [nominal]);
 
   // the single ▶ Run action (roadmap 2e): deterministic always, MC on top when
   // the ± Randomness toggle is on (both paths recompute nominal + sensitivity)
@@ -334,6 +336,7 @@ export default function App(): JSX.Element {
         freedCashOn={freedCashOn}
         sonderWarning={sonderWarning}
         paymentWarning={paymentWarning}
+        renterDepleted={renterDepleted}
       />
 
       <RunsBar

@@ -77,6 +77,11 @@ export interface ScenarioResult {
   amortization: AmortYear[];
   terminalDiff: number;
   breakEvenYear: number | null; // first year (label) with nwBuy >= nwRent
+  /** first year in which the renter's invested savings could not cover the
+   *  rent cost difference (portfolio empty while renting was more expensive);
+   *  null otherwise. Only tracked when 'freed_cash_invested' is on — without
+   *  it the renter never funds anything from the portfolio. */
+  renterDepletedYear: number | null;
   liquidationTaxBuy: number;
   liquidationTaxRent: number;
   /** exact factor accounting of the scenario, for the "what drives it" card */
@@ -310,6 +315,7 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
   let cumRent = 0;
   // driver accounting (results.drivers)
   let netFreed = 0; // net cash the renter invested (positive) / withdrew (negative)
+  let renterDepletedYear: number | null = null; // first year the renter's savings ran dry
   let ownerRecurringTotal = 0; // Grundsteuer, Hausgeld, maintenance, insurance…
 
   // cumulative index factors (correct compounding across shocked years)
@@ -426,7 +432,15 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
 
         const d = ownCostM - rentCostM;
         netFreed += d;
-        if (freedCash) flow(rentPortfolio, d);
+        if (freedCash) {
+          // renting more expensive than owning and nothing left to withdraw:
+          // the model would silently assume outside income — record the year
+          // so the UI can warn (roadmap v5 2a).
+          if (d < 0 && rentPortfolio.value <= 0.005 && renterDepletedYear === null) {
+            renterDepletedYear = y + 1;
+          }
+          flow(rentPortfolio, d);
+        }
       }
 
       // year-end row
@@ -498,6 +512,7 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
     amortization: yearlyAmortization(mortgage, H),
     terminalDiff: nwBuy[last] - nwRent[last],
     breakEvenYear,
+    renterDepletedYear,
     liquidationTaxBuy: payableTax(buyPortfolio, taxP),
     liquidationTaxRent: payableTax(rentPortfolio, taxP),
     drivers: {

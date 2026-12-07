@@ -184,6 +184,29 @@ describe('runScenario — smoke & invariants', () => {
     // and without a staged draw there is none
     expect(runScenario(defaultState()).totalCommitment).toBe(0);
   });
+
+  it('flags the year the renter’s savings run dry (roadmap v5 2a)', () => {
+    // buy a cheap home outright (no loan, no recurring costs), pay high rent:
+    // the renter burns the 100 k€ − kaution − relocation portfolio at ~5 k€/mo
+    const s = defaultState();
+    s.values.property_price = 100_000;
+    s.values.equity = 100_000;
+    s.values.rent_cold = 5_000;
+    s.values.capital_stocks = 0;
+    s.values.capital_bonds = 0;
+    s.values.nebenkosten_monthly = 0;
+    for (const k of ['grunderwerbsteuer_rate', 'notary_rate', 'grundbuch_rate', 'makler_rate', 'renovation_budget',
+      'grundsteuer_annual', 'building_insurance_annual', 'hausgeld_annual'] as const) {
+      s.values[k] = 0;
+    }
+    const res = runScenario(s);
+    expect(res.loanAmount).toBe(0);
+    expect(res.renterDepletedYear).not.toBeNull();
+    // 85 k€ (100 k − 15 k kaution − 3 k relocation) at ~5 k€/month ≈ 17 months
+    expect(res.renterDepletedYear!).toBeLessThanOrEqual(3);
+    // and never for the default scenario (renting is cheaper there)
+    expect(runScenario(defaultState()).renterDepletedYear).toBeNull();
+  });
 });
 
 describe('dp_from_stocks / dp_from_bonds — custom down-payment origin', () => {

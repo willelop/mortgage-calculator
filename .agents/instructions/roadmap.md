@@ -124,7 +124,7 @@ reduction ⇒ distorted IRR).
 
 ## Priority 2 — Insight the engine already enables
 
-### 2a. Warn when the renter's savings run dry
+### 2a. Warn when the renter's savings run dry (Done 2026-12: renterDepletedYear on ScenarioResult, tracked in the freed-cash flow; warning wired through engine/warnings.ts → Warnings.tsx with DE/EN text)
 
 `flow()` / `withdrawGross()` silently cap withdrawals at the portfolio value:
 a renter whose savings can't cover the cost difference just stops saving
