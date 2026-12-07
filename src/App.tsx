@@ -17,9 +17,9 @@ import { Warnings } from './ui/Warnings';
 import { Logo } from './ui/Logo';
 import { initialTheme, applyTheme, Theme } from './theme';
 import { useLang, setLang } from './i18n';
+import { useScenarios } from './ui/useScenarios';
 import {
-  applyPreset, PRESETS, fromLocation, fromLocationAsync, toShareUrlAsync,
-  localStorageSave, localStorageLoad, localStorageNames, localStorageDelete,
+  fromLocation, fromLocationAsync, toShareUrlAsync,
   autosaveState, loadAutosave,
 } from './engine/state-io';
 
@@ -70,8 +70,6 @@ export default function App(): JSX.Element {
   const [mcOn, setMcOn] = useState(false);
   const [running, setRunning] = useState<'nominal' | 'mc' | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [preset, setPreset] = useState('');
-  const [savedNames, setSavedNames] = useState<string[]>(() => localStorageNames());
   const [mcProgress, setMcProgress] = useState<number | null>(null);
   // main toggle: inputs or results. Both columns stay mounted; inactive is hidden.
   const [mainTab, setMainTab] = useState<'inputs' | 'results'>('inputs');
@@ -128,8 +126,10 @@ export default function App(): JSX.Element {
     setHasRun(true);
     try { window.localStorage.setItem('buyvsrent.ran', '1'); } catch { /* ignore */ }
   }, []);
-  // scenario comparison (roadmap 4c): name of a saved scenario shown side by side
-  const [compareName, setCompareName] = useState<string | null>(null);
+
+  // latest state for use inside callbacks that must see the current value
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   // Mobile-friendly modals replacing window.prompt / window.alert
   const [saveModalOpen, setSaveModalOpen] = useState(false);
@@ -146,6 +146,15 @@ export default function App(): JSX.Element {
   }, []);
 
   useEffect(() => () => window.clearTimeout(toastTimerRef.current), []);
+
+  // saved scenarios, presets and compare selection (roadmap v4 1b)
+  const scenarios = useScenarios({
+    getState: () => stateRef.current,
+    applyState,
+    onToast: showToast,
+    toasts: { loaded: t.loadedToast, saved: t.savedToast, cleared: t.clearedToast },
+  });
+  const { preset, savedNames, compareName, compareResult } = scenarios;
 
   // autosave: persist every state change (debounced) so the next visit restores it
   const autosaveTimer = useRef<number | undefined>(undefined);
@@ -206,9 +215,6 @@ export default function App(): JSX.Element {
   }, [showToast, de]);
 
   // latest state for use inside long-lived worker callbacks
-  const stateRef = useRef(state);
-  stateRef.current = state;
-
   const workerRef = useRef<Worker | null>(null);
   const runIdRef = useRef(0);
 
@@ -335,13 +341,6 @@ export default function App(): JSX.Element {
     [state.mc],
   );
 
-  // scenario comparison (roadmap 4c): run the saved scenario once per selection
-  const compareResult = useMemo<ScenarioResult | null>(() => {
-    if (!compareName) return null;
-    const saved = localStorageLoad(compareName);
-    return saved ? runScenario(saved) : null;
-  }, [compareName]);
-
   const share = useCallback(async () => {
     const url = await toShareUrlAsync(state);
     try {
@@ -352,25 +351,10 @@ export default function App(): JSX.Element {
     }
   }, [state, showToast, de]);
 
-  const applyPresetByName = (name: string) => {
-    setPreset(name);
-    if (!name) return;
-    if (name.startsWith('__local:')) {
-      loadScenario(name.slice('__local:'.length));
-      return;
-    }
-    const p = PRESETS.find((x) => x.name === name);
-    if (p) {
-      applyState(applyPreset(state, p));
-    }
-  };
+  const { onPreset, suggestedName, save: saveScenario, deleteOne: deleteSavedOne, clearAll: clearSavedScenarios, load: loadScenario, setCompareName } = scenarios;
 
   const openSaveModal = () => {
-    const suggested = preset.startsWith('__local:')
-      ? preset.slice(8)
-      : preset || t.myScenario;
-    setSaveNameDraft(suggested);
-    setSavedNames(localStorageNames());
+    setSaveNameDraft(suggestedName(t.myScenario));
     setSaveModalOpen(true);
   };
 
@@ -378,38 +362,16 @@ export default function App(): JSX.Element {
     e?.preventDefault();
     const name = saveNameDraft.trim();
     if (!name) return;
-    localStorageSave(name, state);
-    setSavedNames(localStorageNames());
-    setPreset(`__local:${name}`);
+    saveScenario(name);
     setSaveModalOpen(false);
-    showToast(t.savedToast(name));
-  };
-
-  const deleteSavedOne = (name: string) => {
-    localStorageDelete(name);
-    setSavedNames(localStorageNames());
-    if (preset === `__local:${name}`) setPreset('');
-    if (compareName === name) setCompareName(null);
-  };
-
-  const loadScenario = (name: string) => {
-    const s = localStorageLoad(name);
-    if (s) {
-      applyState(s);
-      showToast(t.loadedToast(name));
-    }
   };
 
   const executeConfirmedAction = () => {
     if (confirmAction === 'clearSaved') {
-      localStorageNames().forEach(localStorageDelete);
-      setSavedNames([]);
-      if (preset.startsWith('__local:')) setPreset('');
-      setCompareName(null);
-      showToast(t.clearedToast);
+      clearSavedScenarios();
     } else if (confirmAction === 'reset') {
       applyState(defaultState());
-      setPreset('');
+      scenarios.onPreset(''); // clear the preset select too
       clearTouched(); // fresh start: the needed-dots come back (roadmap 2f)
       showToast(t.resetToast);
     }
@@ -450,7 +412,7 @@ export default function App(): JSX.Element {
           compareName={compareName}
           onToggleLang={() => setLang(de ? 'en' : 'de')}
           onToggleTheme={toggleTheme}
-          onPreset={applyPresetByName}
+          onPreset={onPreset}
           onShare={share}
           onSave={openSaveModal}
           onClearSaved={() => setConfirmAction('clearSaved')}
@@ -578,8 +540,7 @@ export default function App(): JSX.Element {
                   type="button"
                   className="saved-item-name"
                   onClick={() => {
-                    setPreset(`__local:${n}`);
-                    loadScenario(n);
+                    loadScenario(n); // selects the preset too (roadmap v4 1b)
                     setSaveModalOpen(false);
                   }}
                 >

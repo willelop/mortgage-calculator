@@ -40,7 +40,7 @@ the biggest file in the app.
 **Done when:** App.tsx contains no `STR = {` definition; English output
 byte-identical (existing tests assert on it); full gate green.
 
-### 1b. Extract `src/ui/useScenarios.ts` hook
+### 1b. Extract `src/ui/useScenarios.ts` hook — (Done 2026-12)
 
 savedNames, preset naming (the `__local:` prefix juggling in
 `applyPresetByName` / `openSaveModal` / `confirmSaveScenario` /
