@@ -1,196 +1,234 @@
-# Roadmap v4 — Shrink the app (code reduction)
+# Roadmap v5 — Engine correctness & insight
 
-Written 2026-12 after v3 completed (input UX rework + de-duplication, all items
-done). Motivation: after 2a-2f the two UI entry files have grown past the point
-where changes merge-hazard each other — `src/ui/Results.tsx` (36 KB, 851 lines)
-and `src/App.tsx` (29 KB, ~640 lines) — and `src/styles.css` (32 KB) carries
-rules orphaned by the MC-tab removal (2d), the run-bar rework (2e) and the old
-dock removal.
+Written 2026-12 after a full engine audit (simulate.ts, mortgage.ts, invest.ts,
+monte-carlo.ts, sensitivity.ts, warnings.ts) that followed the completed v4
+code-reduction pass. Motivation: the mechanics are sound (default-scenario
+numbers verified against hand calculation: payment, t0 net worth, rent totals,
+Restschuld), but the audit found **one real tax bug, two accounting
+inconsistencies and two places where the engine computes something the user
+never sees**. v5 is therefore small and surgical: fix what is wrong, surface
+what is hidden, and add the two cheap insight features the engine already
+makes possible.
 
-One theme: **reduce code by splitting and deleting, not by adding
-abstractions.** Every item is a pure move or a deletion unless stated
-otherwise; DE/EN output stays byte-identical (tests assert on it).
-
-Read `.agents/instructions/ui.md` before touching UI files. The "How to
-execute" rules from v3 still apply verbatim: invariants win over steps; full
-gate (`npx tsc --noEmit`, `npx vitest run`, `npm run build`,
+Read `.agents/instructions/engine.md` before touching engine files. The
+"How to execute" rules from v4 still apply verbatim: invariants win over
+steps; full gate (`npx tsc --noEmit`, `npx vitest run`, `npm run build`,
 `npx playwright test`) before every commit; one item per commit, mark
-`(Done YYYY-MM: …)` in the same commit; i18n: every user-visible string as a
-DE/EN pair, English is the test language; pushes happen from the user's
-machine; `plan/` stays gitignored; never commit personal data.
+`(Done YYYY-MM: …)` in the same commit; DE/EN output stays symmetric
+(English is the test language); pushes happen from the user's machine;
+`plan/` stays gitignored; never commit personal data.
 
 ---
 
-## Priority 1 — Split App.tsx (~640 → ~250 lines)
+## Priority 1 — Correctness fixes (each with a failing-first test)
 
-### 1a. Extract `src/ui/app-strings.tsx` (the STR table) — (Done 2026-12: extracted verbatim as app-strings.tsx; .tsx because the assumptions entries hold JSX)
+### 1a. Vorabpauschale must raise the cost basis (bug)
 
-The 60+ key `STR` table including the two `assumptions` JSX fragments is
-~130 lines that have nothing to do with app logic; every string change re-opens
-the biggest file in the app.
-
-**Steps:**
-1. New `src/ui/app-strings.ts`: move the whole `const STR = { de: {…}, en: {…}
-   } as const` block verbatim, `export const STR = … as const;`. `jsx:
-   react-jsx` means no React import is needed for the assumptions fragments —
-   add one only if tsc demands it.
-2. `App.tsx`: `import { STR } from './ui/app-strings'`; delete the block.
-   `const t = STR[lang]` stays as-is.
-
-**Done when:** App.tsx contains no `STR = {` definition; English output
-byte-identical (existing tests assert on it); full gate green.
-
-### 1b. Extract `src/ui/useScenarios.ts` hook — (Done 2026-12)
-
-savedNames, preset naming (the `__local:` prefix juggling in
-`applyPresetByName` / `openSaveModal` / `confirmSaveScenario` /
-`deleteSavedOne` / `executeConfirmedAction`), load, clear-all, and the
-compare-selection logic are hand-rolled in App and entangled with toast and
-modal state.
+`invest.ts` `vorabpauschaleTax()` deducts the tax from `p.value` but leaves
+`p.basis` untouched. Under § 18 InvStG the Vorabpauschale is treated as
+reinvested: the steuerlicher Anschaffungswert increases by the Vorabpauschale
+amount, so those gains must NOT be taxed again at liquidation. Today they are
+— verified numerically: portfolio 100 k → 111.5 k, Vorabpauschale tax ~330 €,
+liquidation tax still computed on the full gain. Small per year, but it
+compounds over a 25-year horizon and biases both branches (the bigger
+portfolio is over-taxed more).
 
 **Steps:**
-1. New `src/ui/useScenarios.ts` returning
-   `{ preset, savedNames, compareName, compareResult, onPreset, save, deleteOne,
-   clearAll, load, setCompareName }`; toasts and modal open/close stay call-in
-   props (`onToast`, `onApplied`) so the hook stays UI-shell free.
-2. `App.tsx` keeps only the two modal-open booleans and wires the hook to the
-   Toolbar and compare column.
-3. Reuse `applyState` for every state apply (preset load, scenario load,
-   compare selection) — one funnel.
+1. In `vorabpauschaleTax()`: after deducting the tax, add the taxable Vorabpauschale
+   amount (`vorab`, not the tax) to `p.basis`. Keep the value deduction as is.
+2. New test in `invest.test.ts`: run 2 growth years with `vorabpauschaleTax`
+   applied between them; assert `payableTax()` after the Vorabpauschale is
+   strictly smaller than without it, and equals the tax on the gain that was
+   never pre-taxed. Assert `basis > initial` after the Vorabpauschale.
+3. Check `realism.test.ts` / `invariants.test.ts` for numbers that shift; update
+   expectations only where the old number encoded the double taxation.
 
-**Done when:** no `localStorageNames()` / `__local:` string handling remains
-in App.tsx; smoke test unchanged; full gate green.
+**Done when:** the new test proves the basis raise; full gate green; a
+default-scenario terminal diff is re-printed in the commit body so the drift
+is on record.
 
-### 1c. Extract `src/ui/useMcRun.ts` hook — (Done 2026-12: getState() callback variant, worker terminated on unmount)
+### 1b. Kaution is not a cost — stop counting top-ups in the cum-cost series
 
-workerRef, runId, `getWorker`, `runMc`, `cancelMc`, progress/error handling
-(~90 lines) are self-contained MC plumbing.
-
-**Steps:**
-1. New `src/ui/useMcRun.ts` returning
-   `{ running, mcProgress, runMc, cancelMc }`; inputs: get state via a ref the
-   hook owns or accept a `getState()` callback (decide in-review, one way only).
-2. App keeps `mcOn`, `mcRuns`, `seed` (they drive the RunsBar UI) and the
-   combined `run()` wrapper from 2e.
-
-**Done when:** App.tsx has no `new Worker` / `postMessage` code; MC path
-covered by the existing RunsBar unit tests, still green; full gate green.
-
-### 1d. Move the warnings to the engine — (Done 2026-12)
-
-`sonderWarning` and `paymentWarning` are pure engine math (`loanAmountFor`,
-LTV surcharge, annuity interest floor) living in App as `useMemo`. Engine rules
-belong in `src/engine/`, where they are unit-testable and reusable.
+The Kaution (3× cold rent, refundable deposit) is an asset: it sits in
+`nwRent` and comes back at move-out. Yet `simulate.ts` adds every Kaution
+top-up (`kautionDelta > 0`) to `rentCumCost`, while the initial deposit is
+NOT in the series — so the "cumulative cost of staying" chart mixes a
+refundable transfer into a cost series, inconsistently (a rent decrease even
+*reduces* cumRent again). Magnitude is small (~3 k€ over 25 y in the default
+scenario) but the semantics are wrong and the raw table makes it visible.
 
 **Steps:**
-1. New `src/engine/warnings.ts`: `sondertiligungWarning(state)` and
-   `paymentModeWarning(state)` as pure functions returning the same shapes
-   (`{ extra, cap, capPct }` / `{ interestOnly, mp }` or null).
-2. Unit tests pinning both boundary cases (just-over-cap, payment ≤ interest).
-3. App: replace the two `useMemo`s with calls to the new functions.
+1. In the year block of `runScenario()`: remove the `cumRent += kautionDelta`
+   line (keep `flow(rentPortfolio, -kautionDelta)` — the cash still moves,
+   and keep `kautionTopUps` for the drivers if referenced).
+2. Audit `drivers.rentPaidTotal` (= `cumRent`): after the fix it is "rent +
+   Nebenkosten paid", matching its doc comment — update the comment if needed.
+3. Update `realism.test.ts` / `simulate.test.ts` expectations that encoded the
+   top-ups; the cum-cost chart and raw table need no code change.
+4. `results-strings.ts`: if any description mentions "incl. Kaution", drop it.
 
-**Done when:** App.tsx contains no `ltvSurchargePct` / annuity math; new unit
-tests green; full gate green.
+**Done when:** `rentCumCost` changes only with actual housing spend; tests
+state the Kaution exclusion explicitly; full gate green.
 
-### 1e. Extract `src/ui/AppModals.tsx` — (Done 2026-12)
+### 1c. Surface the Bereitstellungszinsen (commitment interest)
 
-The four `<Modal>`s (save, share link, confirm, error) repeat the same shell,
-`.modal-stack` and `.modal-actions` markup four times.
+`mortgageSchedule()` computes `commitment[]`, `totalCommitment` and
+`paidUntil` — none of them is read outside mortgage.ts (verified by grep).
+Users who set `draw_months > 0` pay real money that appears nowhere: it is
+inside `payment[]` (so inside cumBuy) but never broken out, so the staged-
+draw scenario looks cheaper to set up than it is.
 
 **Steps:**
-1. New `src/ui/AppModals.tsx` exporting `SaveModal`, `ShareModal`,
-   `ConfirmModal`, `ErrorModal`; a small internal `ModalActions` fragment for
-   the shared button row. The confirm modal takes title/body/action-label/
-   destructive flag; the error modal collapses into it if trivial.
-2. App renders the four components and keeps only the open-state booleans.
+1. `ScenarioResult` gains `totalCommitment: number` (pass through from the
+   mortgage result).
+2. Results key numbers (`Results.tsx` + `results-strings.ts` DE/EN): a new
+   `Stat`, only rendered when `totalCommitment > 0` — same pattern as
+   `restschuldAtFixation`.
+3. `RawDataTable` / `RAW_COLS`: add a "commitment (EUR)" column to the yearly
+   buy table (yearly sum of the monthly slices; requires passing the mortgage
+   result or a per-year commitment array into the raw-table spec — follow the
+   existing `TableCol` pattern, extending `ScenarioResult` with a
+   `commitmentByYear: number[]` is acceptable if cleaner).
+4. While there: `germanAnnuityPayment()` in mortgage.ts is used only by tests —
+   either delete it and its test, or leave with a `/** test helper */` note;
+   prefer deletion.
+5. Tests: `mortgage.test.ts` already covers the draw phase; add an assertion
+   that `totalCommitment` flows into `ScenarioResult`.
 
-**Done when:** App.tsx contains no `<Modal>` import; markup and
-`data-testid`s (if any) unchanged; full gate + e2e green.
+**Done when:** a staged-draw default scenario shows the commitment interest in
+the key numbers and the raw table; grep shows no unused `commitment` plumbing;
+full gate green.
+
+### 1d. Disagio effective rate must exclude Sondertilgung
+
+`simulate.ts` computes `effectiveFixedRatePct` via IRR over `payment[0]` and
+`restschuldAtFixation` — but `restschuldAtFixation` reflects Sondertilgung
+payments. With a Sondertilgung active, the displayed "effective rate"
+conflates the Disagio effect with voluntary extra repayments (higher Restschuld
+reduction ⇒ distorted IRR).
+
+**Steps:**
+1. Run a second `mortgageSchedule` with `sondertilgungPct: 0,
+   sondertilgungEur: 0` when `disagioPct > 0 && shapeNum === 0` (cheap, once
+   per scenario) and compute the IRR from that schedule's `payment[0]` and
+   balance at fixation.
+2. Document in the `effectiveFixedRatePct` doc comment that it is the
+   Disagio-only effective rate.
+3. Test: same state with and without Sondertilgung must yield the SAME
+   `effectiveFixedRatePct` (that is the point); existing disagio tests keep
+   passing or are updated to the no-sonder basis.
+
+**Done when:** the new invariance test passes; full gate green.
 
 ---
 
-## Priority 2 — Split Results.tsx (851 lines)
+## Priority 2 — Insight the engine already enables
 
-### 2a. Extract `src/ui/results-strings.ts` — (Done 2026-12)
+### 2a. Warn when the renter's savings run dry
 
-The STR table is ~240 lines (lines 27-262) — the single biggest block in the
-file. Pure move, same pattern as 1a.
-
-**Done when:** Results.tsx has no `STR = {`; chart labels byte-identical; full
-gate green.
-
-### 2b. Per-chart files (one commit each) — (Done 2026-12: all five moved in one commit, shared.tsx for palette/Stat/DataTable/column specs)
-
-`MonteCarloResults`, `FanChart`, `DataTable`, `AmortizationSection`,
-`DriversCard`, `RawDataTable` and `Stat` already exist as separate functions
-inside Results.tsx. Move each to `src/ui/charts/<Name>.tsx` verbatim (no
-logic, prop, or class changes), starting with the biggest. Update imports; no
-re-export shim left behind.
-
-**Done when:** Results.tsx is a composition shell only (<300 lines); smoke +
-results tests green; full gate green.
-
-### 2c. Data-driven chart list (Done 2026-12: ChartSpec + generic ChartCard; spec builders in charts/CumCostChart.tsx and charts/SensitivityChart.tsx take lang, note field carries the sens baseline paragraph)
-
-The six `<Plot>` call sites become entries in a typed config array rendered by
-one generic `ChartCard` (continuing the `chart-layout.ts` pattern from v3
-1b). Only after 2b, so each chart is a unit.
-
-**Done when:** `grep -c '<Plot' src/ui/Results.tsx` is 0 (call sites live in
-`src/ui/charts/`); charts visually unchanged in both themes; e2e green.
-
----
-
-## Priority 3 — CSS sweep
-
-### 3a. Dead-CSS cleanup in `styles.css` (Done 2026-12: 6 orphan class rules + their media-query variants and 5 unused custom properties removed, 32.5→31 KB; mantine-* overrides kept — runtime classes)
-
-32 KB accumulated across the MC-tab removal (v3 2d), the run-bar rework (v3
-2e) and the old dock removal.
+`flow()` / `withdrawGross()` silently cap withdrawals at the portfolio value:
+a renter whose savings can't cover the cost difference just stops saving
+(`rentPortfolio` floors at 0) with no signal. Net worth keeps looking fine
+while the model quietly assumes external income. This materially changes the
+buy-vs-rent answer in tight-cashflow scenarios.
 
 **Steps:**
-1. Extract every class selector from `styles.css`; grep each against
-   `src/**` and `index.html`; delete the orphans (and their media queries).
-2. Watch for dynamically composed classes (`tab-panel-${key}`,
-   `col-${view}`); whitelist those before deleting.
-3. Verify one mobile and one desktop screenshot of Inputs + Results before and
-   after.
+1. In `simulate.ts`, track whether `rentPortfolio.value` ever hit ~0 while a
+   negative `d` (rent more expensive than owning) needed funding.
+2. Add `renterDepletedYear: number | null` to `ScenarioResult` (first year it
+   happened; null otherwise).
+3. New warning in `engine/warnings.ts` (same shape as `sondertilgungWarning`)
+   → `Warnings.tsx` DE/EN message: "Ab Jahr X reichen die Ersparnisse nicht
+   mehr, um die Mietdifferenz zu zahlen — das Modell nimmt anderes Einkommen
+   an." / EN equivalent.
+4. Test: a state with tiny capital, high rent and `freed_cash_invested` on →
+   warning fires; default state → null.
 
-**Done when:** zero unused selectors (manual sweep documented in the commit
-body); no visual diff in the screenshots; full gate + e2e green.
+**Done when:** the warning appears in the UI for a constructed tight scenario
+(e2e or component test); full gate green.
+
+### 2b. Sensitivity tornado: include the feature switches
+
+`sensitivityAnalysis()` skips `kind === 'switch'` params, so the biggest
+binary levers — `sell_at_horizon`, `freed_cash_invested`,
+`rent_increase_linked_to_inflation`, `vorabpauschale` — never appear in the
+tornado, although flipping them moves the terminal diff by six figures.
+
+**Steps:**
+1. For each currently-enabled switch (respecting `paramIsOn`), add two rows:
+   off and on (diff with the switch false vs true; skip the state that is
+   already nominal — i.e. report only the *flip* impact, labeled "off → on"
+   / "on → off" in the row label).
+2. `SensitivityRow` gains `kind: 'numeric' | 'switch'`; `SensitivityChart`
+   renders switch rows with a distinct muted bar color and a localized
+   "(ein/aus)" suffix so the two row types are tellable apart.
+3. Tests: a known switch (e.g. `sell_at_horizon` on a gain-heavy state)
+   produces a row whose impact equals |diff(on) − diff(off)|; numeric rows
+   unchanged.
+
+**Done when:** the tornado shows switch rows; the chart stays readable
+(height formula `rows.length * 34` already scales); full gate green.
 
 ---
 
-## Explicit non-goals (unchanged from v3)
+## Priority 3 — Small accuracy polish
 
-- No backend, accounts, or telemetry/analytics — everything stays in the
-  browser.
-- No "you should buy" recommendation: the app presents scenarios and leaves
-  the decision to the user (the not-financial-advice disclaimer exists).
-- No foreign-market tax models: German-law specific by design
-  (Abgeltungsteuer, § 23 EStG, Grunderwerbsteuer) — generalize only if the
-  tax model becomes parameterized, never by special-casing.
-- No new i18n framework: the STR-table pattern stays, even at this file size.
+### 3a. Optional Kaution yield
+
+The Kaution sits in a bank account in most German contracts (often ~0.1–1 %).
+Model it as a toggleable param `kaution_yield_pct` (default 0, group rent,
+mcable) growing the kaution asset yearly; the yield lands in the renter's
+pocket at move-out (add to nwRent terminal if still renting — keep it simple:
+compound into `kautionValue`, spent from the kaution accounting, no tax).
+Follows the add-new-parameter skill: registry entry, engine handling, visibleWhen
+rent side, help text DE/EN, test.
+
+**Done when:** default scenario unchanged (yield 0); yield 2 % shifts
+`nwRent` terminal up by the compounded kaution interest; full gate green.
+
+### 3b. Help-text accuracy notes (no engine change)
+
+1. `makler_rate` help: mention the post-2020 50/50 buyer/seller split (buyer
+   typically pays ~1.785 % of the 3.57 %) so users don't double-count.
+2. `sondertilgung_pct` help: note that Sondertilgung is usually only allowed
+   annually and often excluded in the first years (related to 1d's finding
+   that the cap check assumes annual application in December — already
+   modeled; just document).
+3. Both texts in params.ts EN + params-de.ts DE, keeping the existing
+   KEEP-IN-SYNC comment discipline.
+
+**Done when:** texts updated in both languages; paramform tests still pass.
+
+---
+
+## Explicit non-goals (unchanged)
+
+- No new chart types; no Plotly replacement (v2 5b decision stands).
+- No rental-property / landlord view; this stays a self-occupancy decision tool.
+- No adjustment of default parameter values in this pass (1a/1b shift results
+  slightly — that is the point — but defaults stay).
 
 ## Archive (done — context only, do not re-open)
 
-- **Roadmap v3 (2026-11 → 2026-12, fully completed):** Priority 1
-  de-duplication foundations — param-registry helpers (`MAIN_GROUPS`,
-  `defVisible`, `paramIsOn`, `setParamOn` in `engine/params.ts`),
-  chart-layout factory (`ui/chart-layout.ts`), DE/EN ternary extraction to
-  STR tables, shared `ParamRow` primitives, `ui/csv.ts`. Priority 2 input UX
-  rework — `tier` field (9 essentials), essentials card
-  (`EssentialsForm.tsx`), tab consolidation 8 → 4 (`FORM_GROUPS`), Monte
-  Carlo inline (🎲 chips, MC tab removed), one run flow (▶ Run + ± Randomness),
-  guidance states (`buyvsrent.touched` / `.ran`). Item details with numbers
-  live in the git history of this file.
+- **Roadmap v4 (2026-12, fully completed):** shrink the app — 1a–1e split
+  App.tsx (app-strings, useScenarios, useMcRun, engine/warnings, AppModals),
+  2a–2c split Results.tsx (results-strings, per-chart files under ui/charts/,
+  ChartSpec + generic ChartCard), 3a dead-CSS sweep (styles.css 32.5 → 31 KB,
+  6 orphan class rules + 5 unused custom properties removed). Plus the
+  follow-up dedup commits: shared equity/disagio/base64url helpers (engine)
+  and local-storage helpers, ToolbarButton/ToolbarSelect, AppModal shell,
+  McEditor min/max loop (UI).
+- **Roadmap v3 (2026-11 → 2026-12, fully completed):** de-duplication
+  foundations (param-registry helpers, chart-layout factory, DE/EN ternary
+  extraction, shared ParamRow primitives, ui/csv.ts) and input UX rework
+  (essentials card with `tier` field, tab consolidation 8 → 4, MC inline 🎲
+  chips, one run flow, guidance states).
 - **Roadmap v2 (2025-08 → 2026-11, fully completed):** mobile-first UI
-  redesign (Priority 1); engine realism 2a-2f (repayment shapes, Disagio,
-  Vorabpauschale, Bereitstellungszinsen, energy classes, couple mode); quality
-  3a-3c (Playwright e2e in CI, share-link compression, chart a11y); product
-  4a-4d (print one-pager, sliders, scenario comparison, PWA); long-term 5a
-  (App.tsx split) and 5b (Plotly decision: **kept** — lazy 1.41 MB gzip chunk,
-  SW-cached; revisit only if a lightweight lib covers all six chart types).
+  redesign; engine realism 2a-2f (repayment shapes, Disagio, Vorabpauschale,
+  Bereitstellungszinsen, energy classes, couple mode); quality 3a-3c
+  (Playwright e2e in CI, share-link compression, chart a11y); product 4a-4d
+  (print one-pager, sliders, scenario comparison, PWA); 5a App.tsx split;
+  5b Plotly decision (kept — lazy 1.41 MB gzip chunk, SW-cached).
 - v1 items (formatting helpers, paramform tests, vendor split, DE/EN toggle,
   sondertilgung cap, accessible HelpTip, ErrorBoundary, engine invariants
   tests, CI test job, city presets, Mantine merge).
