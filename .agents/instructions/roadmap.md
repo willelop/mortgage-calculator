@@ -119,7 +119,7 @@ file. Pure move, same pattern as 1a.
 **Done when:** Results.tsx has no `STR = {`; chart labels byte-identical; full
 gate green.
 
-### 2b. Per-chart files (one commit each)
+### 2b. Per-chart files (one commit each) — (Done 2026-12: all five moved in one commit, shared.tsx for palette/Stat/DataTable/column specs)
 
 `MonteCarloResults`, `FanChart`, `DataTable`, `AmortizationSection`,
 `DriversCard`, `RawDataTable` and `Stat` already exist as separate functions
