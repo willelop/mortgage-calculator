@@ -207,6 +207,32 @@ describe('runScenario — smoke & invariants', () => {
     // and never for the default scenario (renting is cheaper there)
     expect(runScenario(defaultState()).renterDepletedYear).toBeNull();
   });
+
+  it('kaution yield grows the deposit asset, not the cost series (roadmap v5 3a)', () => {
+    const withYield = defaultState();
+    withYield.values.kaution_yield_pct = 2;
+    const plain = runScenario(defaultState());
+    const res = runScenario(withYield);
+
+    // the asset compounds: kautionValue[end] > plain 3× rent
+    const H = res.horizon;
+    expect(res.kautionValue[H]).toBeGreaterThan(plain.kautionValue[H]);
+    // exact accumulation: year by year, interest on target + prior interest
+    let acc = 0;
+    let kaution = 3 * defaultState().values.rent_cold;
+    const g = 1 + defaultState().values.rent_increase / 100;
+    for (let y = 1; y <= H; y++) {
+      kaution = 3 * defaultState().values.rent_cold * Math.pow(g, y);
+      acc = acc * 1.02 + kaution * 0.02;
+      expect(res.kautionValue[y]).toBeCloseTo(kaution + acc, 4);
+    }
+    // net worth benefits by exactly the accumulated interest …
+    expect(res.nwRent[H] - plain.nwRent[H]).toBeCloseTo(acc, 4);
+    // … while the cost series is untouched (a return is not a cost)
+    expect(res.rentCumCost).toEqual(plain.rentCumCost);
+    // default (yield 0) reproduces the plain kaution path
+    expect(plain.kautionValue[H]).toBeCloseTo(3 * defaultState().values.rent_cold * Math.pow(g, H), 4);
+  });
 });
 
 describe('dp_from_stocks / dp_from_bonds — custom down-payment origin', () => {

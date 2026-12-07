@@ -173,7 +173,7 @@ tornado, although flipping them moves the terminal diff by six figures.
 
 ## Priority 3 — Small accuracy polish
 
-### 3a. Optional Kaution yield
+### 3a. Optional Kaution yield (Done 2026-12: registry entry (EN/DE, 🏦, mcable) + compounding deposit asset in simulate; yield-0 default byte-identical; legacy-decode test added)
 
 The Kaution sits in a bank account in most German contracts (often ~0.1–1 %).
 Model it as a toggleable param `kaution_yield_pct` (default 0, group rent,

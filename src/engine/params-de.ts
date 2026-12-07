@@ -180,6 +180,10 @@ const DE_LABELS: Record<string, { label?: string; help?: string }> = {
     label: 'Kaltmiete',
     help: 'Pro Monat, für eine vergleichbare Immobilie.',
   },
+  kaution_yield_pct: {
+    label: 'Kautionszins (Verzinsung der Kaution)',
+    help: 'Jährlicher Zins, den die Kaution (3× Kaltmiete) auf ihrem Bankkonto erhält, % p. a. Standard 0 — viele deutsche Verträge verzinsen kaum oder gar nicht. Die Zinsen wachsen in der Kautionsanlage mit und kommen beim Auszug zurück; unversteuert, da die Beträge klein sind.',
+  },
   nebenkosten_monthly: {
     label: 'Nebenkosten',
     help: 'Monatlicher Aufschlag zur Warmmiete (Heizung, Wasser …).',

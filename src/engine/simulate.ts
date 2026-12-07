@@ -275,6 +275,12 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
   const sigmaInfl = v('vol_inflation') / 100;
 
   const kaution0 = 3 * num(state, 'rent_cold');
+  // Kaution yield (roadmap v5 3a): the deposit sits in a bank account and earns
+  // kaution_yield_pct p.a. (default 0). The interest compounds into the deposit
+  // asset and is returned at move-out — it is a return, not a cost, so it never
+  // touches rentCumCost and stays untaxed (amounts are small).
+  const kautionYield = v('kaution_yield_pct') / 100;
+  let kautionInterestAcc = 0;
   // Buy branch: wealth not used as down payment (capital beyond equity) plus
   // any unused down-payment remainder stays invested.
   const buyPortfolio = newPortfolio(Math.max(0, wealth - equity) + residualEquity);
@@ -448,15 +454,18 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
       const propAfterSaleReady = propValue;
       const lqBuy = payableTax(buyPortfolio, taxP);
       const lqRent = payableTax(rentPortfolio, taxP);
+      // the deposit asset: target (3× rent) plus accumulated, compounding interest
+      kautionInterestAcc = kautionInterestAcc * (1 + kautionYield) + yctx.kaution * kautionYield;
+      const kautionAsset = yctx.kaution + kautionInterestAcc;
 
       years.push(yEnd);
       nwBuy.push(propAfterSaleReady - mortgage.balance[m + 12] + (buyPortfolio.value - lqBuy));
-      nwRent.push(rentPortfolio.value - lqRent + yctx.kaution);
+      nwRent.push(rentPortfolio.value - lqRent + kautionAsset);
       buyPortfolioSeries.push(buyPortfolio.value - lqBuy);
       rentPortfolioSeries.push(rentPortfolio.value - lqRent);
       propertyValueSeries.push(propAfterSaleReady);
       loanSeries.push(mortgage.balance[m + 12]);
-      kautionSeries.push(yctx.kaution);
+      kautionSeries.push(kautionAsset);
       buyCumCost.push(cumBuy);
       rentCumCost.push(cumRent);
     }
@@ -530,7 +539,7 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
       buyPortfolioEnd: buyPortfolio.value,
       rentPortfolioStart: Math.max(0, wealth - v('rent_upfront_costs') - kaution0),
       rentPortfolioEnd: rentPortfolio.value,
-      kautionFinal: yctx.kaution,
+      kautionFinal: yctx.kaution + kautionInterestAcc,
       fixedRatePct: effFixedRatePct,
       expectedReturnStocksPct: v('expected_return_stocks'),
       rentIncreasePct: v('rent_increase'),

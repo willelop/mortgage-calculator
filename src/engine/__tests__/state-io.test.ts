@@ -66,6 +66,15 @@ describe('state-io — share codes (roadmap 3b)', () => {
     expect(back!.values.dp_from_bonds).toBe(0);
   });
 
+  it('a payload saved before kaution_yield_pct existed decodes to the default (0, roadmap v5 3a)', () => {
+    const legacy = { v: { rent_cold: 1400 }, o: {}, m: {} };
+    const blob = btoa(JSON.stringify(legacy)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const back = decodeState(blob);
+    expect(back).toBeTruthy();
+    expect(back!.values.rent_cold).toBe(1400);
+    expect(back!.values.kaution_yield_pct).toBe(0);
+  });
+
   it('a payload saved when rent growth mode was a 0/1 switch keeps the selected mode', () => {
     // the mode became a two-choice select, but the key and its 0/1 encoding are unchanged
     const legacy = { v: { rent_increase_linked_to_inflation: 1, rent_increase: 3.5 }, o: {}, m: {} };

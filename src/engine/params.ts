@@ -166,6 +166,7 @@ export const PARAM_DEFS: ParamDef[] = [
 
   // ---------- Rent ----------
   { key: 'rent_cold', label: 'Cold rent (Kaltmiete)', group: 'rent', kind: 'mrate', default: 1650, min: 200, max: 15_000, step: 50, mcable: true, tier: 'essential', help: 'Monthly, for a comparable property.' },
+  { key: 'kaution_yield_pct', label: 'Kaution yield (deposit interest)', group: 'rent', kind: 'pct', default: 0, min: 0, max: 5, step: 0.1, mcable: true, help: 'Annual interest the rental deposit (Kaution, 3× cold rent) earns in its bank account, % p.a. Defaults to 0 — many German contracts pay little or nothing. The interest compounds into the deposit asset and comes back at move-out; untaxed, since the amounts are small.' },
   { key: 'nebenkosten_monthly', label: 'Nebenkosten / utilities', group: 'rent', kind: 'mrate', default: 250, min: 0, max: 3000, step: 25, mcable: true, help: 'Monthly warm-monthly surcharge (Heizung, Wasser…).' },
   { key: 'rent_increase', label: 'Rent growth', group: 'rent', kind: 'pct', default: 2.0, min: 0, max: 10, step: 0.1, corr: 'inflation', mcable: true, visibleWhen: (v) => Math.round(v['rent_increase_linked_to_inflation'] ?? 0) === 0, help: 'Nominal annual rent increase, applied exactly every year (fixed-rate mode). In Monte Carlo an enrolled rate is drawn once per run — uncertainty between runs, never year-to-year randomness within a run. Only shown in fixed-rate mode.' },
   { key: 'rent_increase_linked_to_inflation', label: 'Rent growth mode', group: 'rent', kind: 'select', default: 0, toggleable: false, options: [ { value: 0, label: 'Fixed annual rate', labelDe: 'Feste Jahresrate' }, { value: 1, label: 'Linked to inflation (CPI)', labelDe: 'An Inflation gekoppelt (VPI)' } ], help: 'Fixed annual rate: rent grows by exactly the Rent growth value every year of a run; Monte Carlo may vary the rate between runs (when enrolled) but never within a run. Linked to inflation (CPI): rent follows the scenario\u2019s inflation path, including Monte-Carlo inflation shocks; the Rent growth input is then inactive.' },
@@ -250,6 +251,7 @@ export const ICON: Record<string, string> = {
   vol_property: '〰️',
   // rent
   rent_cold: '🔑',
+  kaution_yield_pct: '🏦',
   nebenkosten_monthly: '💡',
   rent_increase: '📈',
   rent_increase_linked_to_inflation: '🔗',
