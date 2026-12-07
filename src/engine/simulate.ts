@@ -189,7 +189,7 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
   if (shapeNum === 1) tilgungPct = termYears > 0 ? 100 / termYears : 0; // linear: constant principal
   if (shapeNum === 3) tilgungPct = 0; // bullet: no amortization
 
-  const mortgage = mortgageSchedule({
+  const mortgageInput = {
     loan: loanAmount,
     fixedRatePct: effFixedRatePct,
     fixedYears: Math.round(v('fixed_years')),
@@ -203,16 +203,24 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
     graceYears: Math.round(v('grace_years') ?? 5),
     drawMonths: Math.round(v('draw_months') ?? 0),
     commitmentRatePct: v('bereitstellung_pct'),
-  });
+  };
+  const mortgage = mortgageSchedule(mortgageInput);
 
   const fixedMonths = Math.max(0, Math.round(v('fixed_years')) * 12);
   const fixationYear = Math.min(Math.round(v('fixed_years')), H);
   const restschuldAtFixation = mortgage.balance[Math.min(fixedMonths, months)];
   // Effective fixed rate incl. Disagio (IRR: disbursement vs payments + Restschuld
-  // at the end of the fixed period; only computed for the annuity shape).
+  // at the end of the fixed period; only computed for the annuity shape). The IRR
+  // runs against a Sondertilgung-FREE schedule so voluntary extra repayments
+  // don't distort the rate — it isolates the Disagio effect (roadmap v5 1d).
+  const sonderActive = v('sondertilgung_pct') > 0 || v('sondertilgung_eur') > 0;
+  const irrSchedule =
+    shapeNum === 0 && loanAmount > 0 && disagioPct > 0 && sonderActive
+      ? mortgageSchedule({ ...mortgageInput, sondertilgungPct: 0, sondertilgungEur: 0 })
+      : mortgage;
   const effectiveFixedRatePct =
     shapeNum === 0 && loanAmount > 0 && disagioPct > 0
-      ? effectiveRatePct(loanAmount * (1 - disagioPct / 100), mortgage.payment[0], restschuldAtFixation, fixedMonths)
+      ? effectiveRatePct(loanAmount * (1 - disagioPct / 100), irrSchedule.payment[0], irrSchedule.balance[Math.min(fixedMonths, months)], fixedMonths)
       : effFixedRatePct;
 
   // --- Portfolio setup -----------------------------------------------------

@@ -99,7 +99,7 @@ draw scenario looks cheaper to set up than it is.
 the key numbers and the raw table; grep shows no unused `commitment` plumbing;
 full gate green.
 
-### 1d. Disagio effective rate must exclude Sondertilgung
+### 1d. Disagio effective rate must exclude Sondertilgung (Done 2026-12: IRR basis is a Sondertilgung-free re-run of the schedule; invariance test added)
 
 `simulate.ts` computes `effectiveFixedRatePct` via IRR over `payment[0]` and
 `restschuldAtFixation` — but `restschuldAtFixation` reflects Sondertilgung

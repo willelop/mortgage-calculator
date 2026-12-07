@@ -77,6 +77,24 @@ describe('runScenario — smoke & invariants', () => {
     expect(noD.effectiveFixedRatePct).toBeCloseTo(noD.nominalFixedRatePct, 9);
   });
 
+  it('the Disagio effective rate is independent of Sondertilgung (roadmap v5 1d)', () => {
+    // Sondertilgung amortizes faster (smaller Restschuld at the end of the
+    // fixed period) but must NOT distort the displayed effective rate, which
+    // isolates the Disagio effect.
+    const withSonder = defaultState();
+    withSonder.values.disagio_pct = 2;
+    withSonder.values.sondertilgung_pct = 5;
+    const withoutSonder = defaultState();
+    withoutSonder.values.disagio_pct = 2;
+
+    const a = runScenario(withSonder);
+    const b = runScenario(withoutSonder);
+    // sanity: the schedules really differ…
+    expect(a.restschuldAtFixation).toBeLessThan(b.restschuldAtFixation);
+    // …but the effective rate does not
+    expect(a.effectiveFixedRatePct).toBeCloseTo(b.effectiveFixedRatePct, 6);
+  });
+
   it('energy class drives the maintenance surcharge (roadmap 2e)', () => {
     const mk = (cls: number, upkeep: number) => {
       const s = defaultState();
