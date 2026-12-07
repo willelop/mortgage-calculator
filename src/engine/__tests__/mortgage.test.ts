@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mortgageSchedule, germanAnnuityPayment, yearlyAmortization, annuityPayment } from '../mortgage';
+import { mortgageSchedule, yearlyAmortization, annuityPayment } from '../mortgage';
 
 describe('mortgageSchedule — hand-computed reference (100 k€, 3.6 %, 2 % Tilgung)', () => {
   // Payment = 100000 * (0.036/12) + 100000 * 0.02/12 = 300 + 166.67 = 466.67 €/month
@@ -16,7 +16,7 @@ describe('mortgageSchedule — hand-computed reference (100 k€, 3.6 %, 2 % Til
   };
 
   it('has the German-convention initial payment (interest + % of original loan)', () => {
-    expect(germanAnnuityPayment(100_000, 3.6, 2)).toBeCloseTo(466.6667, 3);
+    // payment = loan × (rate/12 + tilgung/12) = 100 000 × (0.003 + 0.0016667)
     const res = mortgageSchedule(base);
     expect(res.payment[0]).toBeCloseTo(466.6667, 3);
   });

@@ -153,6 +153,19 @@ describe('runScenario — smoke & invariants', () => {
     // with tax, the final sell reduces terminal value more
     expect(r1.nwBuy[r1.nwBuy.length - 1]).toBeLessThan(r2.nwBuy[r2.nwBuy.length - 1]);
   });
+
+  it('commitment interest flows into ScenarioResult (staged draw, roadmap v5 1c)', () => {
+    const s = defaultState();
+    s.values.draw_months = 12;
+    s.values.bereitstellung_pct = 3;
+    const res = runScenario(s);
+    expect(res.totalCommitment).toBeGreaterThan(0);
+    // the amortization rows carry the per-year slices, summing to the total
+    const amortSum = res.amortization.reduce((acc, r) => acc + (r.commitment ?? 0), 0);
+    expect(amortSum).toBeCloseTo(res.totalCommitment, 4);
+    // and without a staged draw there is none
+    expect(runScenario(defaultState()).totalCommitment).toBe(0);
+  });
 });
 
 describe('dp_from_stocks / dp_from_bonds — custom down-payment origin', () => {

@@ -71,6 +71,8 @@ export interface ScenarioResult {
   /** contractual (nominal) annual fixed rate incl. LTV surcharge, before Disagio */
   nominalFixedRatePct: number;
   totalInterest: number;
+  /** total commitment interest (Bereitstellungszinsen) paid during the draw phase; 0 without staged disbursement */
+  totalCommitment: number;
   /** yearly amortization rows (payment split into interest / principal / Sondertilgung) */
   amortization: AmortYear[];
   terminalDiff: number;
@@ -484,6 +486,7 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
     effectiveFixedRatePct,
     nominalFixedRatePct: effFixedRatePct,
     totalInterest: mortgage.totalInterest,
+    totalCommitment: mortgage.totalCommitment,
     amortization: yearlyAmortization(mortgage, H),
     terminalDiff: nwBuy[last] - nwRent[last],
     breakEvenYear,

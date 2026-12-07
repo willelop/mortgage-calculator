@@ -174,11 +174,6 @@ export function annuityPayment(B: number, rm: number, n: number): number {
   return (B * rm) / (1 - Math.pow(1 + rm, -n));
 }
 
-/** German convention: monthly payment = interest + tilgung % of the original loan / 12. */
-export function germanAnnuityPayment(loan: number, ratePct: number, tilgungPct: number): number {
-  return loan * (ratePct / 100 / 12) + (loan * tilgungPct) / 100 / 12;
-}
-
 /**
  * Effective annual rate of a Disagio loan (IRR): the borrower receives only
  * `disbursed` but pays `monthlyPayment` during the fixed period plus the
@@ -228,6 +223,8 @@ export interface AmortYear {
   /** regular annuity principal (excl. Sondertilgung) */
   principal: number;
   sondertilgung: number;
+  /** commitment interest (Bereitstellungszinsen) during the draw phase; 0 otherwise */
+  commitment: number;
   /** outstanding balance at year end */
   balanceEnd: number;
 }
@@ -242,13 +239,15 @@ export function yearlyAmortization(res: MortgageResult, years: number): AmortYea
     let interest = 0;
     let principal = 0;
     let sondertilgung = 0;
+    let commitment = 0;
     for (let m = s; m < e; m++) {
       payment += res.payment[m];
       interest += res.interest[m];
       principal += res.principal[m] - res.sonder[m];
       sondertilgung += res.sonder[m];
+      commitment += res.commitment[m];
     }
-    rows.push({ year: y, payment, interest, principal, sondertilgung, balanceEnd: res.balance[y * 12] ?? 0 });
+    rows.push({ year: y, payment, interest, principal, sondertilgung, commitment, balanceEnd: res.balance[y * 12] ?? 0 });
   }
   return rows;
 }

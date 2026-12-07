@@ -70,7 +70,7 @@ scenario) but the semantics are wrong and the raw table makes it visible.
 **Done when:** `rentCumCost` changes only with actual housing spend; tests
 state the Kaution exclusion explicitly; full gate green.
 
-### 1c. Surface the Bereitstellungszinsen (commitment interest)
+### 1c. Surface the Bereitstellungszinsen (commitment interest) (Done 2026-12: totalCommitment on ScenarioResult + key-number Stat when > 0, commitment column in the amortization table/CSV, germanAnnuityPayment deleted)
 
 `mortgageSchedule()` computes `commitment[]`, `totalCommitment` and
 `paidUntil` — none of them is read outside mortgage.ts (verified by grep).

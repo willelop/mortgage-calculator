@@ -76,6 +76,9 @@ export function Results({ nominal, mc, sens, inflationPct }: Props): JSX.Element
           />
           <Stat label={t.breakEvenYear} value={yearOf(nominal.breakEvenYear)} />
           <Stat label={t.totalInterest} value={fmtEur(nominal.totalInterest)} />
+          {nominal.totalCommitment > 0.005 && (
+            <Stat label={t.totalCommitment} value={fmtEur(nominal.totalCommitment)} />
+          )}
           {nominal.loanAmount > 0 && (
             <Stat
               label={t.restschuldAtFixation(nominal.fixationYear)}
