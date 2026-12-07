@@ -1,17 +1,23 @@
 import type { ReactNode } from 'react';
 import type { Lang } from '../../i18n';
-import { SensitivityResult } from '../../engine/sensitivity';
+import { SensitivityResult, SensitivityRow } from '../../engine/sensitivity';
 import { PARAM_MAP, labelOf } from '../../engine/params';
 import { fmtSignedEur } from '../../format';
 import { STR } from '../results-strings';
 import { chartLayout } from '../chart-layout';
 import { ChartSpec } from './ChartCard';
 
-/** Sensitivity rows carry the English label from the engine; localize via the param key. */
-function sensRowLabel(r: { key: string; label: string }, de: boolean): string {
+const LOW_COLOR = '#c05621';
+const HIGH_COLOR = '#1a7f4b';
+/** muted color for feature-switch rows (roadmap v5 2b) */
+const SWITCH_COLOR = '#8a8f98';
+
+/** Sensitivity rows carry the English label from the engine; localize via the
+ *  param key. Switch rows (feature on → off flips) get a localized suffix. */
+function sensRowLabel(r: SensitivityRow, de: boolean): string {
   const def = PARAM_MAP[r.key];
-  if (!def) return r.label;
-  return labelOf(def, de ? 'de' : 'en');
+  const base = def ? labelOf(def, de ? 'de' : 'en') : r.label;
+  return r.kind === 'switch' ? (de ? `${base} (an → aus)` : `${base} (on → off)`) : base;
 }
 
 /** Spec for the one-at-a-time sensitivity card (roadmap v4 2c).
@@ -19,6 +25,8 @@ function sensRowLabel(r: { key: string; label: string }, de: boolean): string {
 export function sensitivityChartSpec(sens: SensitivityResult, lang: Lang): ChartSpec {
   const t = STR[lang];
   const de = lang === 'de';
+  const muted = (kind: SensitivityRow['kind'], normal: string): string =>
+    kind === 'switch' ? SWITCH_COLOR : normal;
   return {
     title: t.sensTitle,
     note: (
@@ -37,7 +45,7 @@ export function sensitivityChartSpec(sens: SensitivityResult, lang: Lang): Chart
         y: sens.rows.map((r) => sensRowLabel(r, de)),
         x: sens.rows.map((r) => r.diffAtLow),
         name: t.lowEnd,
-        marker: { color: '#c05621' },
+        marker: { color: sens.rows.map((r) => muted(r.kind, LOW_COLOR)) },
       },
       {
         type: 'bar',
@@ -45,7 +53,7 @@ export function sensitivityChartSpec(sens: SensitivityResult, lang: Lang): Chart
         y: sens.rows.map((r) => sensRowLabel(r, de)),
         x: sens.rows.map((r) => r.diffAtHigh),
         name: t.highEnd,
-        marker: { color: '#1a7f4b' },
+        marker: { color: sens.rows.map((r) => muted(r.kind, HIGH_COLOR)) },
       },
     ],
     layout: chartLayout({

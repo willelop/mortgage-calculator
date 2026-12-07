@@ -10,12 +10,14 @@
  * noise dominates theterminal distribution (the usual case).
  */
 
-import { ParamState, PARAM_DEFS } from './params';
+import { ParamState, PARAM_DEFS, PARAM_MAP, paramIsOn, labelOf } from './params';
 import { runScenario } from './simulate';
 
 export interface SensitivityRow {
   key: string;
   label: string;
+  /** 'switch' rows come from flipping a feature on/off (roadmap v5 2b) */
+  kind: 'numeric' | 'switch';
   lowValue: number; // parameter value used for the low run
   highValue: number; // … for the high run
   diffAtLow: number; // terminalDiff (buy − rent)
@@ -33,7 +35,26 @@ export function sensitivityAnalysis(state: ParamState): SensitivityResult {
   const rows: SensitivityRow[] = [];
 
   for (const d of PARAM_DEFS) {
-    if (!d.mcable || d.kind === 'switch') continue;
+    // feature switches (roadmap v5 2b): one row per currently-set switch —
+    // the flip impact (off vs on); the nominal side is the state itself.
+    if (d.kind === 'switch') {
+      if (!paramIsOn(state, d)) continue;
+      const off = runScenario({ ...state, values: { ...state.values, [d.key]: 0 } }).terminalDiff;
+      const impact = Math.abs(baseDiff - off);
+      if (impact === 0) continue;
+      rows.push({
+        key: d.key,
+        label: labelOf(d, 'en'), // English base; the chart localizes + adds the on→off suffix
+        kind: 'switch',
+        lowValue: 1,
+        highValue: 0,
+        diffAtLow: baseDiff,
+        diffAtHigh: off,
+        impact,
+      });
+      continue;
+    }
+    if (!d.mcable) continue;
     // disabled parameters don't influence the model — a range around 0 is meaningless
     if (d.toggleable !== false && !(state.on[d.key] ?? d.defaultOn ?? true)) continue;
     if (state.values[d.key] === 0) continue;
@@ -60,6 +81,7 @@ export function sensitivityAnalysis(state: ParamState): SensitivityResult {
     rows.push({
       key: d.key,
       label: d.label,
+      kind: 'numeric',
       lowValue: lo,
       highValue: hi,
       diffAtLow: diffLow,

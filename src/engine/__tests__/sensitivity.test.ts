@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultState } from '../params';
 import { sensitivityAnalysis } from '../sensitivity';
+import { runScenario } from '../simulate';
 
 describe('sensitivityAnalysis — one-at-a-time tornado', () => {
   const base = defaultState();
@@ -40,5 +41,23 @@ describe('sensitivityAnalysis — one-at-a-time tornado', () => {
     expect(rent.lowValue).toBe(1000);
     expect(rent.highValue).toBe(2400);
     expect(Math.abs(rent.diffAtHigh - rent.diffAtLow)).toBeGreaterThan(100_000);
+  });
+
+  it('currently-set feature switches appear as flip rows (roadmap v5 2b)', () => {
+    const s = defaultState();
+    // sell_at_horizon is on by default and materially moves the terminal diff
+    const res = sensitivityAnalysis(s);
+    const sell = res.rows.find((r) => r.key === 'sell_at_horizon');
+    expect(sell).toBeDefined();
+    expect(sell!.kind).toBe('switch');
+    expect(sell!.diffAtLow).toBe(res.baseDiff); // the nominal side is the current state
+    // the flip impact equals |diff(off) − diff(on)|
+    const flipped = { ...s, values: { ...s.values, sell_at_horizon: 0 } };
+    expect(sell!.impact).toBeCloseTo(Math.abs(runScenario(flipped).terminalDiff - res.baseDiff), 6);
+    // a switched-off switch produces no row
+    const s2 = defaultState();
+    s2.values.vorabpauschale = 0;
+    const res2 = sensitivityAnalysis(s2);
+    expect(res2.rows.find((r) => r.key === 'vorabpauschale')).toBeUndefined();
   });
 });

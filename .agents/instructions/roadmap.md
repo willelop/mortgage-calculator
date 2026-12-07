@@ -147,7 +147,7 @@ buy-vs-rent answer in tight-cashflow scenarios.
 **Done when:** the warning appears in the UI for a constructed tight scenario
 (e2e or component test); full gate green.
 
-### 2b. Sensitivity tornado: include the feature switches
+### 2b. Sensitivity tornado: include the feature switches (Done 2026-12: switch rows as on→off flips with baseDiff as the nominal side; muted grey bars + localized suffix in the chart)
 
 `sensitivityAnalysis()` skips `kind === 'switch'` params, so the biggest
 binary levers — `sell_at_horizon`, `freed_cash_invested`,
