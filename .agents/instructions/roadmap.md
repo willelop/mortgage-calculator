@@ -143,7 +143,7 @@ one generic `ChartCard` (continuing the `chart-layout.ts` pattern from v3
 
 ## Priority 3 — CSS sweep
 
-### 3a. Dead-CSS cleanup in `styles.css`
+### 3a. Dead-CSS cleanup in `styles.css` (Done 2026-12: 6 orphan class rules + their media-query variants and 5 unused custom properties removed, 32.5→31 KB; mantine-* overrides kept — runtime classes)
 
 32 KB accumulated across the MC-tab removal (v3 2d), the run-bar rework (v3
 2e) and the old dock removal.
