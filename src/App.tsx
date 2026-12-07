@@ -5,8 +5,9 @@ import { STR } from './ui/app-strings';
 import { ParamState, defaultState, switchOn, num } from './engine/params';
 import { runScenario, ScenarioResult, loanAmountFor } from './engine/simulate';
 import { ltvSurchargePct } from './engine/mortgage';
-import { runMonteCarlo, McResult } from './engine/monte-carlo';
+import { McResult } from './engine/monte-carlo';
 import { sensitivityAnalysis, SensitivityResult } from './engine/sensitivity';
+import { useMcRun } from './ui/useMcRun';
 import { ParamForm } from './ui/ParamForm';
 import { EssentialsForm } from './ui/EssentialsForm';
 import { PrintOnePager } from './ui/PrintOnePager';
@@ -68,9 +69,7 @@ export default function App(): JSX.Element {
   // one run flow (roadmap 2e): ± Randomness toggle decides whether ▶ Run also
   // executes the Monte Carlo (deterministic always runs as its base case)
   const [mcOn, setMcOn] = useState(false);
-  const [running, setRunning] = useState<'nominal' | 'mc' | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [mcProgress, setMcProgress] = useState<number | null>(null);
   // main toggle: inputs or results. Both columns stay mounted; inactive is hidden.
   const [mainTab, setMainTab] = useState<'inputs' | 'results'>('inputs');
   // roadmap 2b: essentials card vs full tabbed form. Fresh session (no share
@@ -131,13 +130,6 @@ export default function App(): JSX.Element {
   const stateRef = useRef(state);
   stateRef.current = state;
 
-  // Mobile-friendly modals replacing window.prompt / window.alert
-  const [saveModalOpen, setSaveModalOpen] = useState(false);
-  const [saveNameDraft, setSaveNameDraft] = useState('');
-  const [shareUrlModal, setShareUrlModal] = useState<string | null>(null);
-  const [confirmAction, setConfirmAction] = useState<'clearSaved' | 'reset' | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
   const toastTimerRef = useRef<number | undefined>(undefined);
   const showToast = useCallback((msg: string) => {
     window.clearTimeout(toastTimerRef.current);
@@ -146,6 +138,26 @@ export default function App(): JSX.Element {
   }, []);
 
   useEffect(() => () => window.clearTimeout(toastTimerRef.current), []);
+
+  // Mobile-friendly modals replacing window.prompt / window.alert
+  const [saveModalOpen, setSaveModalOpen] = useState(false);
+  const [saveNameDraft, setSaveNameDraft] = useState('');
+  const [shareUrlModal, setShareUrlModal] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<'clearSaved' | 'reset' | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // MC run plumbing (roadmap v4 1c): worker lifecycle, progress, cancel, fallback
+  const mcRun = useMcRun({
+    getState: () => stateRef.current,
+    refresh,
+    setMc,
+    onDone: () => setMainTab('results'),
+    onError: setErrorMsg,
+    errorPrefix: t.mcFailed,
+    runs: mcRuns,
+    seed,
+  });
+  const { running, mcProgress, runNominal, runMc, cancelMc } = mcRun;
 
   // saved scenarios, presets and compare selection (roadmap v4 1b)
   const scenarios = useScenarios({
@@ -214,47 +226,6 @@ export default function App(): JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showToast, de]);
 
-  // latest state for use inside long-lived worker callbacks
-  const workerRef = useRef<Worker | null>(null);
-  const runIdRef = useRef(0);
-
-  const getWorker = useCallback((): Worker => {
-    if (workerRef.current) return workerRef.current;
-    const w = new Worker(new URL('./mc-worker.ts', import.meta.url), { type: 'module' });
-    w.onmessage = (e: MessageEvent) => {
-      const msg = e.data as { type: string; id: number; fraction?: number; result?: McResult; error?: string };
-      if (msg.type === 'progress') {
-        if (msg.id === runIdRef.current) setMcProgress(msg.fraction ?? 0);
-        return;
-      }
-      if (msg.type === 'done') {
-        if (msg.id === runIdRef.current) {
-          setMc(msg.result ?? null);
-          refresh(stateRef.current);
-          setMainTab('results');
-        }
-        setMcProgress(null);
-        setRunning(null);
-        return;
-      }
-      if (msg.type === 'error') {
-        if (msg.error && msg.error !== 'cancelled') {
-          setErrorMsg(t.mcFailed + msg.error);
-        }
-        setMcProgress(null);
-        setRunning(null);
-      }
-    };
-    w.onerror = () => {
-      setMcProgress(null);
-      setRunning(null);
-    };
-    workerRef.current = w;
-    return w;
-    // language only affects the error text shown — safe to read at first render
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   useEffect(() => {
     // Run the nominal scenario once on load so the user sees something immediately.
     refresh(state);
@@ -290,51 +261,12 @@ export default function App(): JSX.Element {
       : null;
   }, [state]);
 
-  const runNominal = useCallback(() => {
-    setRunning('nominal');
-    setTimeout(() => {
-      refresh(state);
-      setRunning(null);
-      setMainTab('results');
-    }, 10);
-  }, [state, refresh]);
-
-  const runMc = useCallback(() => {
-    // Sync fallback (no Worker support): run inline as before.
-    if (typeof Worker === 'undefined') {
-      setRunning('mc');
-      setTimeout(() => {
-        try {
-          const res = runMonteCarlo(state, { runs: mcRuns, seed });
-          setMc(res);
-          refresh(state);
-          setMainTab('results');
-        } finally {
-          setRunning(null);
-        }
-      }, 10);
-      return;
-    }
-    setRunning('mc');
-    setMcProgress(0);
-    const id = ++runIdRef.current;
-    getWorker().postMessage({ type: 'run', id, state, runs: mcRuns, seed });
-  }, [state, mcRuns, seed, getWorker, refresh]);
-
   // the single ▶ Run action (roadmap 2e): deterministic always, MC on top when
   // the ± Randomness toggle is on (both paths recompute nominal + sensitivity)
   const run = useCallback(() => {
     markRan(); // retires the first-run hint (roadmap 2f)
     if (mcOn) runMc(); else runNominal();
   }, [mcOn, runMc, runNominal, markRan]);
-
-  const cancelMc = useCallback(() => {
-    workerRef.current?.terminate();
-    workerRef.current = null;
-    runIdRef.current++;
-    setRunning(null);
-    setMcProgress(null);
-  }, []);
 
   const enrolledCount = useMemo(
     () => Object.values(state.mc).filter((m) => m.enabled).length,

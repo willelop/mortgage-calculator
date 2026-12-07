@@ -61,7 +61,7 @@ modal state.
 **Done when:** no `localStorageNames()` / `__local:` string handling remains
 in App.tsx; smoke test unchanged; full gate green.
 
-### 1c. Extract `src/ui/useMcRun.ts` hook
+### 1c. Extract `src/ui/useMcRun.ts` hook — (Done 2026-12: getState() callback variant, worker terminated on unmount)
 
 workerRef, runId, `getWorker`, `runMc`, `cancelMc`, progress/error handling
 (~90 lines) are self-contained MC plumbing.
