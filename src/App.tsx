@@ -3,8 +3,8 @@ import { MantineProvider, Button, Modal, SegmentedControl, TextInput } from '@ma
 import { mantineTheme } from './ui/mantine-theme';
 import { STR } from './ui/app-strings';
 import { ParamState, defaultState, switchOn, num } from './engine/params';
-import { runScenario, ScenarioResult, loanAmountFor } from './engine/simulate';
-import { ltvSurchargePct } from './engine/mortgage';
+import { runScenario, ScenarioResult } from './engine/simulate';
+import { sondertilgungWarning, paymentModeWarning } from './engine/warnings';
 import { McResult } from './engine/monte-carlo';
 import { sensitivityAnalysis, SensitivityResult } from './engine/sensitivity';
 import { useMcRun } from './ui/useMcRun';
@@ -234,32 +234,10 @@ export default function App(): JSX.Element {
 
   const freedCashOn = switchOn(state, 'freed_cash_invested');
 
-  const sonderWarning = useMemo(() => {
-    const loan = loanAmountFor(state);
-    if (loan <= 0) return null;
-    if (!switchOn(state, 'sondertilgung_cap_pct')) return null; // cap check switched off
-    const capPct = num(state, 'sondertilgung_cap_pct');
-    const cap = (capPct / 100) * loan;
-    const extra = (loan * num(state, 'sondertilgung_pct')) / 100 + num(state, 'sondertilgung_eur');
-    return extra > cap * 1.005 ? { extra, cap, capPct } : null;
-  }, [state]);
-
+  const sonderWarning = useMemo(() => sondertilgungWarning(state), [state]);
   // payment-mode guard: desired payment must exceed the initial interest
   // (annuity shape only — grace years are interest-only by design)
-  const paymentWarning = useMemo(() => {
-    if (Math.round(num(state, 'tilgung_mode')) !== 1) return null;
-    if (Math.round(num(state, 'tilgung_shape')) !== 0) return null;
-    const loan = loanAmountFor(state);
-    if (loan <= 0) return null;
-    const price = num(state, 'property_price');
-    const ltv = loan / Math.max(1, price);
-    const rate = num(state, 'fixed_rate') + (switchOn(state, 'ltv_rate_surcharge') ? ltvSurchargePct(ltv) : 0);
-    const interestOnly = (loan * rate) / 100 / 12;
-    const mp = num(state, 'monthly_payment');
-    return mp <= interestOnly * 1.0005
-      ? { interestOnly, mp }
-      : null;
-  }, [state]);
+  const paymentWarning = useMemo(() => paymentModeWarning(state), [state]);
 
   // the single ▶ Run action (roadmap 2e): deterministic always, MC on top when
   // the ± Randomness toggle is on (both paths recompute nominal + sensitivity)

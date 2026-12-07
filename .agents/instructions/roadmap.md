@@ -76,7 +76,7 @@ workerRef, runId, `getWorker`, `runMc`, `cancelMc`, progress/error handling
 **Done when:** App.tsx has no `new Worker` / `postMessage` code; MC path
 covered by the existing RunsBar unit tests, still green; full gate green.
 
-### 1d. Move the warnings to the engine
+### 1d. Move the warnings to the engine — (Done 2026-12)
 
 `sonderWarning` and `paymentWarning` are pure engine math (`loanAmountFor`,
 LTV surcharge, annuity interest floor) living in App as `useMemo`. Engine rules
