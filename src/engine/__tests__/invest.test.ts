@@ -101,6 +101,23 @@ describe('invest — Vorabpauschale', () => {
     expect(vorabpauschaleTax(p, tp, 10_000)).toBe(0);
   });
 
+  it('the Vorabpauschale raises the cost basis (no double taxation at sale, § 18 InvStG)', () => {
+    // start 10 000, grows to 10 800, Vorabpauschale = 178.5 → basis 10 000 + 178.5.
+    // Liquidation tax afterwards (no allowance, to isolate the basis effect) must
+    // cover only the never-pre-taxed gain:
+    // gain = 10 800 − tax − (10 000 + 178.5) = 621.5 − tax
+    const tpNoAllowance = { taxRate: 0.26375, teilfreistellung: 0.15, allowance: 0 };
+    const p = newPortfolio(10_000);
+    for (let i = 0; i < 12; i++) growMonth(p, Math.pow(1.08, 1 / 12) - 1);
+    const vorabTax = vorabpauschaleTax(p, tp, 10_000);
+    expect(p.basis).toBeCloseTo(10_000 + 178.5, 4);
+    const expectedGain = 10_800 - vorabTax - (10_000 + 178.5);
+    expect(payableTax(p, tpNoAllowance)).toBeCloseTo(expectedGain * 0.26375 * 0.85, 4);
+    // and strictly less than taxing the whole remaining gain again (the old bug):
+    expect(payableTax(p, tpNoAllowance))
+      .toBeLessThan((10_800 - vorabTax - 10_000) * 0.26375 * 0.85);
+  });
+
   it('tax is proportional to the portfolio size (sub-linear vs compounding wealth)', () => {
     const mk = (start: number) => {
       const p = newPortfolio(start);

@@ -81,7 +81,9 @@ export const BASISZINS = 0.0255;
  * (0 on losses). Tax is levied on the taxable share with Teilfreistellung
  * applied; the Sparerpauschbetrag is NOT consumed here — it stays available
  * for the liquidation tax (conservative simplification). The tax is deducted
- * from the portfolio value and returned for reporting.
+ * from the portfolio value; the Vorabpauschale amount itself raises the cost
+ * basis (steuerlicher Anschaffungswert, § 18 InvStG) so those gains are not
+ * taxed a second time at liquidation. Returns the tax for reporting.
  */
 export function vorabpauschaleTax(p: Portfolio, tp: TaxParams, startValue: number): number {
   if (startValue <= 0 || p.value <= startValue) return 0;
@@ -89,6 +91,7 @@ export function vorabpauschaleTax(p: Portfolio, tp: TaxParams, startValue: numbe
   const vorab = Math.min(basisertrag, p.value - startValue);
   const tax = vorab * tp.taxRate * (1 - tp.teilfreistellung);
   p.value = Math.max(0, p.value - tax);
+  p.basis += vorab;
   return tax;
 }
 

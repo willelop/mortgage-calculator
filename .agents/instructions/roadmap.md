@@ -22,7 +22,7 @@ steps; full gate (`npx tsc --noEmit`, `npx vitest run`, `npm run build`,
 
 ## Priority 1 — Correctness fixes (each with a failing-first test)
 
-### 1a. Vorabpauschale must raise the cost basis (bug)
+### 1a. Vorabpauschale must raise the cost basis (bug) (Done 2026-12: basis += vorab in vorabpauschaleTax; default scenario rent terminal 709 987 → 748 498 €, buy unchanged — drift on record)
 
 `invest.ts` `vorabpauschaleTax()` deducts the tax from `p.value` but leaves
 `p.basis` untouched. Under § 18 InvStG the Vorabpauschale is treated as
