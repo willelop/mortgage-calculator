@@ -23,7 +23,7 @@ machine; `plan/` stays gitignored; never commit personal data.
 
 ## Priority 1 — Split App.tsx (~640 → ~250 lines)
 
-### 1a. Extract `src/ui/app-strings.ts` (the STR table)
+### 1a. Extract `src/ui/app-strings.tsx` (the STR table) — (Done 2026-12: extracted verbatim as app-strings.tsx; .tsx because the assumptions entries hold JSX)
 
 The 60+ key `STR` table including the two `assumptions` JSX fragments is
 ~130 lines that have nothing to do with app logic; every string change re-opens
