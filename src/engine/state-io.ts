@@ -4,11 +4,24 @@
 
 import { ParamState, ParamDef, PARAM_DEFS, PARAM_MAP, defaultState } from './params';
 
+/** JSON payload shape shared by every encoder (values, on-switches, MC specs). */
+function statePayloadJson(s: ParamState): string {
+  return JSON.stringify({ v: s.values, o: s.on, m: s.mc });
+}
+
+/** btoa + base64url alphabet (URL-safe: no +, / or padding). */
+function b64urlEncode(bin: string): string {
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/** base64url → standard base64 (padded), ready for atob. */
+function b64urlToStd(code: string): string {
+  const b64 = code.replace(/-/g, '+').replace(/_/g, '/');
+  return b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+}
+
 export function encodeState(s: ParamState): string {
-  const payload = { v: s.values, o: s.on, m: s.mc };
-  const json = JSON.stringify(payload);
-  // base64url
-  return btoa(json).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return b64urlEncode(statePayloadJson(s));
 }
 
 // --- share-link compression (roadmap 3b) ------------------------------------
@@ -22,12 +35,11 @@ const COMPRESSED_PREFIX = 'z.';
 function bytesToBase64url(bytes: Uint8Array): string {
   let bin = '';
   for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return b64urlEncode(bin);
 }
 
 function base64urlToBytes(code: string): Uint8Array {
-  const b64 = code.replace(/-/g, '+').replace(/_/g, '/');
-  const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
+  const bin = atob(b64urlToStd(code));
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return bytes;
@@ -74,7 +86,7 @@ async function inflateFromCode(code: string): Promise<string | null> {
 export async function encodeStateAsync(s: ParamState): Promise<string> {
   const plain = encodeState(s);
   if (plain.length <= COMPRESS_THRESHOLD) return plain;
-  const compressed = await deflateToCode(JSON.stringify({ v: s.values, o: s.on, m: s.mc }));
+  const compressed = await deflateToCode(statePayloadJson(s));
   return compressed ?? plain;
 }
 
@@ -118,8 +130,7 @@ function stateFromPayloadJson(json: string): ParamState | null {
 
 export function decodeState(code: string): ParamState | null {
   try {
-    const b64 = code.replace(/-/g, '+').replace(/_/g, '/');
-    const json = atob(b64);
+    const json = atob(b64urlToStd(code));
     return stateFromPayloadJson(json);
   } catch {
     return null;

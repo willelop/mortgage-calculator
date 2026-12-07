@@ -127,13 +127,22 @@ export function transactionCostsFor(state: ParamState): number {
   return (price * rate) / 100 + num(state, 'renovation_budget');
 }
 
+/** Total down payment: the equity plus the second partner's in couple mode. */
+function equityFor(state: ParamState): number {
+  return num(state, 'equity') + (switchOn(state, 'couple_mode') ? num(state, 'equity_second') : 0);
+}
+
+/** Disagio in % of the loan, clamped to [0, 95]. */
+function disagioPctOf(state: ParamState): number {
+  return Math.min(Math.max(num(state, 'disagio_pct'), 0), 95);
+}
+
 /** Loan needed for the purchase (price + transaction costs − equity), grossed up
  *  by the Disagio: the bank disburses only (1 − Disagio) of the nominal loan, so
  *  the shortfall is financed within the loan itself. */
 export function loanAmountFor(state: ParamState): number {
-  const equity = num(state, 'equity') + (switchOn(state, 'couple_mode') ? num(state, 'equity_second') : 0);
-  const base = Math.max(0, num(state, 'property_price') + transactionCostsFor(state) - equity);
-  const disagio = Math.min(Math.max(num(state, 'disagio_pct'), 0), 95) / 100;
+  const base = Math.max(0, num(state, 'property_price') + transactionCostsFor(state) - equityFor(state));
+  const disagio = disagioPctOf(state) / 100;
   return disagio > 0 ? base / (1 - disagio) : base;
 }
 
@@ -148,12 +157,12 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
   // --- Purchase side -------------------------------------------------------
   const price = v('property_price');
   const transactionCosts = transactionCostsFor(state);
-  const equity = v('equity') + (sw('couple_mode') ? v('equity_second') : 0);
+  const equity = equityFor(state);
   // Loan definition lives in one place (loanAmountFor): price + transaction
   // costs − equity, grossed up by the Disagio (bank disburses only (1 − d) of
   // the nominal loan; the shortfall is financed within the loan itself).
   const loanAmount = loanAmountFor(state);
-  const disagioPct = Math.min(Math.max(v('disagio_pct'), 0), 95);
+  const disagioPct = disagioPctOf(state);
   const residualEquity = Math.max(0, equity - price - transactionCosts);
 
   // LTV-based rate surcharge (Beleihungsauslauf pricing)

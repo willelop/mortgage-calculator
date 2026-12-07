@@ -52,10 +52,10 @@ export function sensitivityAnalysis(state: ParamState): SensitivityResult {
     }
     if (lo === hi) continue;
 
-    const values = { ...state.values, [d.key]: lo };
-    const diffLow = runScenario({ ...state, values }).terminalDiff;
-    const values2 = { ...state.values, [d.key]: hi };
-    const diffHigh = runScenario({ ...state, values: values2 }).terminalDiff;
+    const terminalDiffWith = (value: number) =>
+      runScenario({ ...state, values: { ...state.values, [d.key]: value } }).terminalDiff;
+    const diffLow = terminalDiffWith(lo);
+    const diffHigh = terminalDiffWith(hi);
 
     rows.push({
       key: d.key,
