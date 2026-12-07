@@ -111,7 +111,7 @@ The four `<Modal>`s (save, share link, confirm, error) repeat the same shell,
 
 ## Priority 2 — Split Results.tsx (851 lines)
 
-### 2a. Extract `src/ui/results-strings.ts`
+### 2a. Extract `src/ui/results-strings.ts` — (Done 2026-12)
 
 The STR table is ~240 lines (lines 27-262) — the single biggest block in the
 file. Pure move, same pattern as 1a.
