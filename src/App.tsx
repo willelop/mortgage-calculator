@@ -19,6 +19,7 @@ import { Warnings } from './ui/Warnings';
 import { Logo } from './ui/Logo';
 import { initialTheme, applyTheme, Theme } from './theme';
 import { useLang, setLang } from './i18n';
+import { lsGet, lsSet, lsRemove } from './local-storage';
 import { useScenarios } from './ui/useScenarios';
 import {
   fromLocation, fromLocationAsync, toShareUrlAsync,
@@ -76,36 +77,30 @@ export default function App(): JSX.Element {
   // roadmap 2b: essentials card vs full tabbed form. Fresh session (no share
   // link, no autosave) starts with the card; returning users keep their choice.
   const [formView, setFormView] = useState<'essentials' | 'full'>(() => {
-    try {
-      const stored = window.localStorage.getItem('buyvsrent.formView');
-      if (stored === 'essentials' || stored === 'full') return stored;
-    } catch { /* localStorage unavailable — fall through */ }
+    const stored = lsGet('buyvsrent.formView');
+    if (stored === 'essentials' || stored === 'full') return stored;
     const fresh = !fromLocation() && !loadAutosave();
     return fresh ? 'essentials' : 'full';
   });
   useEffect(() => {
-    try { window.localStorage.setItem('buyvsrent.formView', formView); } catch { /* ignore */ }
+    lsSet('buyvsrent.formView', formView);
   }, [formView]);
 
   // roadmap 2f: keys the user has edited at least once (dot guidance on the
   // essentials card), plus a "has run" flag that retires the first-run hint
   const [touched, setTouched] = useState<Set<string>>(() => {
-    try { return new Set(JSON.parse(window.localStorage.getItem('buyvsrent.touched') ?? '[]')); }
+    try { return new Set(JSON.parse(lsGet('buyvsrent.touched') ?? '[]')); }
     catch { return new Set(); }
   });
   const touchedRef = useRef(touched);
-  const [hasRun, setHasRun] = useState(() => {
-    try { return window.localStorage.getItem('buyvsrent.ran') === '1'; }
-    catch { return false; }
-  });
+  const [hasRun, setHasRun] = useState(() => lsGet('buyvsrent.ran') === '1');
 
   const markTouched = useCallback((keys: string[]) => {
     const merged = new Set(touchedRef.current);
     for (const k of keys) merged.add(k);
     touchedRef.current = merged;
     setTouched(merged);
-    try { window.localStorage.setItem('buyvsrent.touched', JSON.stringify([...merged])); }
-    catch { /* ignore */ }
+    lsSet('buyvsrent.touched', JSON.stringify([...merged]));
   }, []);
 
   // param edits flow through here so changed value keys get marked touched
@@ -119,12 +114,12 @@ export default function App(): JSX.Element {
   const clearTouched = useCallback(() => {
     touchedRef.current = new Set();
     setTouched(new Set());
-    try { window.localStorage.removeItem('buyvsrent.touched'); } catch { /* ignore */ }
+    lsRemove('buyvsrent.touched');
   }, []);
 
   const markRan = useCallback(() => {
     setHasRun(true);
-    try { window.localStorage.setItem('buyvsrent.ran', '1'); } catch { /* ignore */ }
+    lsSet('buyvsrent.ran', '1');
   }, []);
 
   // latest state for use inside callbacks that must see the current value

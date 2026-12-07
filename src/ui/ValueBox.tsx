@@ -136,22 +136,16 @@ export function McEditor({
           </option>
         ))}
       </select>
-      <label>
-        <span className="unit">min</span>
-        <NumericInput
-          value={spec.min}
-          step={def.step ?? 1}
-          onValue={(v) => set(def.key, { mc: { ...spec, min: v } })}
-        />
-      </label>
-      <label>
-        <span className="unit">max</span>
-        <NumericInput
-          value={spec.max}
-          step={def.step ?? 1}
-          onValue={(v) => set(def.key, { mc: { ...spec, max: v } })}
-        />
-      </label>
+      {(['min', 'max'] as const).map((bound) => (
+        <label key={bound}>
+          <span className="unit">{bound}</span>
+          <NumericInput
+            value={spec[bound]}
+            step={def.step ?? 1}
+            onValue={(v) => set(def.key, { mc: { ...spec, [bound]: v } })}
+          />
+        </label>
+      ))}
     </div>
   );
 }

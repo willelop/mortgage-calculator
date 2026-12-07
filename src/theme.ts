@@ -1,5 +1,7 @@
 /** Light/dark theme support: persisted in localStorage, defaults to the system preference. */
 
+import { lsGet, lsSet } from './local-storage';
+
 export type Theme = 'light' | 'dark';
 
 const THEME_KEY = 'buyvsrent.theme';
@@ -12,13 +14,9 @@ function syncThemeColorMeta(theme: Theme): void {
 /** Read the stored/system theme and apply it immediately (no flash on load). */
 export function initialTheme(): Theme {
   let theme: Theme = 'light';
-  try {
-    const saved = localStorage.getItem(THEME_KEY);
-    if (saved === 'light' || saved === 'dark') theme = saved;
-    else if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) theme = 'dark';
-  } catch {
-    // storage unavailable — stay light
-  }
+  const saved = lsGet(THEME_KEY);
+  if (saved === 'light' || saved === 'dark') theme = saved;
+  else if (window.matchMedia?.('(prefers-color-scheme: dark)')?.matches) theme = 'dark';
   document.documentElement.dataset.theme = theme;
   syncThemeColorMeta(theme);
   return theme;
@@ -27,11 +25,7 @@ export function initialTheme(): Theme {
 export function applyTheme(theme: Theme): void {
   document.documentElement.dataset.theme = theme;
   syncThemeColorMeta(theme);
-  try {
-    localStorage.setItem(THEME_KEY, theme);
-  } catch {
-    // ignore — best effort
-  }
+  lsSet(THEME_KEY, theme); // best effort — ignored when storage is blocked
 }
 
 /** Colors for the Plotly charts, read from the active theme's CSS variables. */

@@ -10,18 +10,15 @@
  */
 
 import { useSyncExternalStore } from 'react';
+import { lsGet, lsSet } from './local-storage';
 
 export type Lang = 'de' | 'en';
 
 const LANG_KEY = 'buyvsrent.lang';
 
 function initialLang(): Lang {
-  try {
-    const saved = localStorage.getItem(LANG_KEY);
-    if (saved === 'de' || saved === 'en') return saved;
-  } catch {
-    // storage unavailable
-  }
+  const saved = lsGet(LANG_KEY);
+  if (saved === 'de' || saved === 'en') return saved;
   return navigator.language?.toLowerCase().startsWith('de') ? 'de' : 'en';
 }
 
@@ -37,11 +34,7 @@ export function getLang(): Lang {
 export function setLang(lang: Lang): void {
   if (lang === current) return;
   current = lang;
-  try {
-    localStorage.setItem(LANG_KEY, lang);
-  } catch {
-    // ignore — best effort
-  }
+  lsSet(LANG_KEY, lang); // best effort — ignored when storage is blocked
   document.documentElement.lang = lang;
   listeners.forEach((f) => f());
 }

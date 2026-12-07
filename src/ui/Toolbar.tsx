@@ -67,6 +67,38 @@ const STR = {
   },
 } as const;
 
+/** Icon + label toolbar button (the text hides on phones via .btn-text). */
+function ToolbarButton({
+  icon, label, title, onClick, className, variant = 'default', color,
+}: {
+  icon: string; label: string; title: string; onClick: () => void;
+  className?: string; variant?: 'default' | 'light'; color?: string;
+}): JSX.Element {
+  return (
+    <Button variant={variant} color={color} className={className} onClick={onClick} title={title} aria-label={title}>
+      {icon} <span className="btn-text">{label}</span>
+    </Button>
+  );
+}
+
+/** Icon + label + select control shared by the preset and compare pickers. */
+function ToolbarSelect({
+  icon, label, value, aria, title, onChange, children,
+}: {
+  icon: string; label: string; value: string; aria: string;
+  title?: string; onChange: (v: string) => void; children: React.ReactNode;
+}): JSX.Element {
+  return (
+    <label className="toolbar-select-label">
+      <span className="mobile-icon" aria-hidden>{icon}</span>
+      <span className="btn-text">{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={aria} title={title}>
+        {children}
+      </select>
+    </label>
+  );
+}
+
 /** Header toolbar: language, theme, presets, share/save/reset, options, print, compare (roadmap 5a). */
 export function Toolbar({
   lang, theme, state, preset, savedNames, compareName,
@@ -96,60 +128,36 @@ export function Toolbar({
       >
         {theme === 'dark' ? '☀️' : '🌙'}
       </ActionIcon>
-      <label className="toolbar-select-label">
-        <span className="mobile-icon" aria-hidden>📋</span>
-        <span className="btn-text">{t.preset}</span>
-        <select
-          value={preset}
-          onChange={(e) => onPreset(e.target.value)}
-          aria-label={t.presetAria}
-        >
-          <option value="">{t.presetOption}</option>
-          {PRESETS.map((p) => (
-            <option key={p.name} value={p.name} title={presetDescription(p, lang)}>{presetName(p, lang)}</option>
-          ))}
-          {savedNames.length > 0 && (
-            <optgroup label={t.savedScenarios}>
-              {savedNames.map((n) => (
-                <option key={n} value={`__local:${n}`}>{n}</option>
-              ))}
-            </optgroup>
-          )}
-        </select>
-      </label>
-      <Button variant="default" onClick={onShare} title={t.share} aria-label={t.share}>
-        🔗 <span className="btn-text">{t.share}</span>
-      </Button>
-      <Button variant="default" onClick={onSave} title={t.saveTitle} aria-label={t.saveTitle}>
-        💾 <span className="btn-text">{t.save}</span>
-      </Button>
+      <ToolbarSelect icon="📋" label={t.preset} value={preset} aria={t.presetAria} onChange={onPreset}>
+        <option value="">{t.presetOption}</option>
+        {PRESETS.map((p) => (
+          <option key={p.name} value={p.name} title={presetDescription(p, lang)}>{presetName(p, lang)}</option>
+        ))}
+        {savedNames.length > 0 && (
+          <optgroup label={t.savedScenarios}>
+            {savedNames.map((n) => (
+              <option key={n} value={`__local:${n}`}>{n}</option>
+            ))}
+          </optgroup>
+        )}
+      </ToolbarSelect>
+      <ToolbarButton icon="🔗" label={t.share} title={t.share} onClick={onShare} />
+      <ToolbarButton icon="💾" label={t.save} title={t.saveTitle} onClick={onSave} />
       {savedNames.length > 0 && (
-        <Button variant="light" color="red" title={t.clearTitle} aria-label={t.clearTitle} onClick={onClearSaved}>
-          🗑 <span className="btn-text">{t.clearSaved}</span>
-        </Button>
+        <ToolbarButton icon="🗑" label={t.clearSaved} title={t.clearTitle} onClick={onClearSaved} variant="light" color="red" />
       )}
-      <Button variant="default" onClick={onReset} title={t.resetTitle} aria-label={t.resetTitle}>
-        ↺ <span className="btn-text">{t.reset}</span>
-      </Button>
+      <ToolbarButton icon="↺" label={t.reset} title={t.resetTitle} onClick={onReset} />
       <OptionsMenu state={state} onChange={onStateChange} />
-      <Button variant="default" className="print-btn" onClick={() => window.print()} title={t.print} aria-label={t.print}>
-        🖨 <span className="btn-text">{t.print}</span>
-      </Button>
-      <label className="toolbar-select-label">
-        <span className="mobile-icon" aria-hidden>⚖</span>
-        <span className="btn-text">{t.compare}</span>
-        <select
-          value={compareName ?? ''}
-          onChange={(e) => onCompare(e.target.value)}
-          aria-label={t.compareAria}
-          title={savedNames.length === 0 ? t.saveFirst : undefined}
-        >
-          <option value="">{compareName ? t.compareEnd : t.compareChoose}</option>
-          {savedNames.map((n) => (
-            <option key={n} value={n}>{n}</option>
-          ))}
-        </select>
-      </label>
+      <ToolbarButton icon="🖨" label={t.print} title={t.print} onClick={() => window.print()} className="print-btn" />
+      <ToolbarSelect
+        icon="⚖" label={t.compare} value={compareName ?? ''} aria={t.compareAria}
+        title={savedNames.length === 0 ? t.saveFirst : undefined} onChange={onCompare}
+      >
+        <option value="">{compareName ? t.compareEnd : t.compareChoose}</option>
+        {savedNames.map((n) => (
+          <option key={n} value={n}>{n}</option>
+        ))}
+      </ToolbarSelect>
     </div>
   );
 }

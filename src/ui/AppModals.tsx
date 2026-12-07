@@ -9,6 +9,19 @@ function ModalActions({ children }: { children: React.ReactNode }): JSX.Element 
   return <div className="modal-actions">{children}</div>;
 }
 
+/** Shared modal shell: centered, no transition (the app renders its own chrome). */
+function AppModal({
+  opened, onClose, title, children,
+}: {
+  opened: boolean; onClose: () => void; title: string; children: React.ReactNode;
+}): JSX.Element {
+  return (
+    <Modal opened={opened} onClose={onClose} title={title} transitionProps={{ duration: 0 }} centered>
+      {children}
+    </Modal>
+  );
+}
+
 export function SaveModal({
   opened,
   onClose,
@@ -41,7 +54,7 @@ export function SaveModal({
   onDeleteOne: (name: string) => void;
 }): JSX.Element {
   return (
-    <Modal opened={opened} onClose={onClose} title={title} transitionProps={{ duration: 0 }} centered>
+    <AppModal opened={opened} onClose={onClose} title={title}>
       <form onSubmit={onSubmit} className="modal-stack">
         <TextInput
           label={nameLabel}
@@ -83,7 +96,7 @@ export function SaveModal({
           ))}
         </div>
       )}
-    </Modal>
+    </AppModal>
   );
 }
 
@@ -101,7 +114,7 @@ export function ShareModal({
   linkAria: string;
 }): JSX.Element {
   return (
-    <Modal opened={url !== null} onClose={onClose} title={title} transitionProps={{ duration: 0 }} centered>
+    <AppModal opened={url !== null} onClose={onClose} title={title}>
       <div className="modal-stack">
         <TextInput
           readOnly
@@ -115,7 +128,7 @@ export function ShareModal({
           </Button>
         </ModalActions>
       </div>
-    </Modal>
+    </AppModal>
   );
 }
 
@@ -139,7 +152,7 @@ export function ConfirmModal({
   destructive: boolean;
 }): JSX.Element {
   return (
-    <Modal opened={opened} onClose={onClose} title={title} transitionProps={{ duration: 0 }} centered>
+    <AppModal opened={opened} onClose={onClose} title={title}>
       <div className="modal-stack">
         <p className="muted" style={{ margin: 0 }}>{body}</p>
         <ModalActions>
@@ -151,7 +164,7 @@ export function ConfirmModal({
           </Button>
         </ModalActions>
       </div>
-    </Modal>
+    </AppModal>
   );
 }
 
@@ -165,13 +178,13 @@ export function ErrorModal({
   title: string;
 }): JSX.Element {
   return (
-    <Modal opened={message !== null} onClose={onClose} title={title} transitionProps={{ duration: 0 }} centered>
+    <AppModal opened={message !== null} onClose={onClose} title={title}>
       <div className="modal-stack">
         <p style={{ margin: 0 }}>{message}</p>
         <ModalActions>
           <Button variant="default" onClick={onClose}>OK</Button>
         </ModalActions>
       </div>
-    </Modal>
+    </AppModal>
   );
 }
