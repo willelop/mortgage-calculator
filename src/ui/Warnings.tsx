@@ -6,7 +6,7 @@ export interface PaymentWarning { interestOnly: number; mp: number }
 export interface RenterDepletedWarning { year: number }
 
 interface Props {
-  lang: 'de' | 'en';
+  lang: 'de' | 'en' | 'es';
   freedCashOn: boolean;
   sonderWarning: SonderWarning | null;
   paymentWarning: PaymentWarning | null;
@@ -47,6 +47,23 @@ const STR = {
     paymentTail: "/month — the loan would never amortize (and the bank wouldn't grant it). Raise the payment or the equity.",
     depletedTitle: (y: number) => `From year ${y} the renter's invested savings are used up.`,
     depletedTail: 'The model then assumes other income covers the rent difference — treat the rent numbers beyond that point with care.',
+  },
+  es: {
+    freedTitle: 'Invertir el ahorro mientras se alquila',
+    freedOff: 'está desactivado.',
+    freedBody: 'La rama de alquiler ya no invierte el dinero que ahorra frente a comprar — los resultados quedan fuertemente sesgados a favor de comprar.',
+    sonderTitle: 'Amortización anticipada por encima del límite contractual habitual.',
+    youSet: 'Has fijado',
+    perYear: 'año',
+    sonderCap: (capPct: number) => `pero tu cláusula de amortización anticipada permite como máximo ${capPct} % del préstamo original ≈`,
+    sonderTail: 'Los importes por encima del límite rara vez serán aprobados por el banco.',
+    paymentTitle: 'La cuota mensual no cubre los intereses iniciales.',
+    interestAlone: 'Con tu hipoteca actual, solo los intereses son ≈',
+    perMonth: '/mes',
+    butYouSet: 'pero has fijado',
+    paymentTail: '/mes — la hipoteca nunca se amortizaría (y el banco no la concedería). Sube la cuota o el capital propio.',
+    depletedTitle: (y: number) => `A partir del año ${y} se agotan los ahorros invertidos del inquilino.`,
+    depletedTail: 'El modelo asume entonces otros ingresos que cubren la diferencia de alquiler — valora las cifras del alquiler a partir de ese punto con cautela.',
   },
 } as const;
 

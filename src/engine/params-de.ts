@@ -3,8 +3,11 @@
  *
  * Kept next to `engine/params.ts` so the parameter definitions and their
  * German strings live in the same place; the language switch itself lives in
- * `src/i18n.ts`. English strings remain canonical in params.ts.
+ * `src/i18n.ts`. English strings remain canonical in params.ts; Spanish
+ * variants live in params-es.ts.
  */
+
+import { ES_LABELS, selectOptionLabelEs } from './params-es';
 
 const GROUP_LABELS_DE: Record<string, string> = {
   global: 'Global',
@@ -324,24 +327,40 @@ export function formGroupLabelDe(k: string): string | undefined {
   return FORM_GROUP_LABELS_DE[k];
 }
 
-/** Localized label (German when available, English otherwise). */
-export function labelOf(d: { key?: string; label: string; labelDe?: string }, lang: 'de' | 'en'): string {
-  if (lang !== 'de') return d.label;
-  if (d.labelDe) return d.labelDe;
-  return (d.key && DE_LABELS[d.key]?.label) || d.label;
+/** Localized label (German/Spanish when available, English otherwise). */
+export function labelOf(d: { key?: string; label: string; labelDe?: string }, lang: 'de' | 'en' | 'es'): string {
+  if (lang === 'de') {
+    if (d.labelDe) return d.labelDe;
+    return (d.key && DE_LABELS[d.key]?.label) || d.label;
+  }
+  if (lang === 'es') {
+    return (d.key && ES_LABELS[d.key]?.label) || d.label;
+  }
+  return d.label;
 }
 
 /** Localized help text (falls back to the English `help`, '' if neither exists). */
-export function helpOf(def: { key: string; labelDe?: string; help?: string }, lang: 'de' | 'en'): string {
-  const de = DE_LABELS[def.key]?.help;
-  return lang === 'de' && de ? de : def.help ?? '';
+export function helpOf(def: { key: string; help?: string }, lang: 'de' | 'en' | 'es'): string {
+  if (lang === 'de') {
+    const de = DE_LABELS[def.key]?.help;
+    if (de) return de;
+  }
+  if (lang === 'es') {
+    const es = ES_LABELS[def.key]?.help;
+    if (es) return es;
+  }
+  return def.help ?? '';
 }
 
 /** Localized label of a select option. */
-export function selectOptionLabel(key: string, o: { label: string; labelDe?: string; value: number }, lang: 'de' | 'en'): string {
+export function selectOptionLabel(key: string, o: { label: string; labelDe?: string; value: number }, lang: 'de' | 'en' | 'es'): string {
   if (lang === 'de') {
     const de = o.labelDe ?? SELECT_OPTION_DE[`${key}:${o.value}`];
     if (de) return de;
+  }
+  if (lang === 'es') {
+    const es = selectOptionLabelEs(key, o);
+    if (es) return es;
   }
   return o.label;
 }

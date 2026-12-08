@@ -2,10 +2,11 @@ import React from 'react';
 import { ActionIcon, Button } from '@mantine/core';
 import { ParamState } from '../engine/params';
 import { PRESETS, presetName, presetDescription } from '../engine/state-io';
+import { Lang, nextLang } from '../i18n';
 import { OptionsMenu } from './OptionsMenu';
 
 interface Props {
-  lang: 'de' | 'en';
+  lang: Lang;
   theme: 'light' | 'dark';
   state: ParamState;
   preset: string;
@@ -22,9 +23,15 @@ interface Props {
   onCompare: (name: string) => void;
 }
 
+const LANG_FLAG: Record<Lang, string> = {
+  de: '🇩🇪',
+  en: '🇬🇧',
+  es: '🇪🇸',
+};
+
 const STR = {
   de: {
-    switchToEn: 'Switch to English',
+    switchTo: { de: 'Zu Deutsch wechseln', en: 'Switch to English', es: 'Cambiar a español' },
     themeTitle: (dark: boolean) => (dark ? 'Switch to light theme' : 'Switch to dark theme'),
     preset: 'Voreinstellung',
     presetAria: 'Voreinstellung wählen',
@@ -45,7 +52,7 @@ const STR = {
     compareChoose: '— Vergleichen —',
   },
   en: {
-    switchToEn: 'Zu Deutsch wechseln',
+    switchTo: { de: 'Zu Deutsch wechseln', en: 'Switch to English', es: 'Cambiar a español' },
     themeTitle: (dark: boolean) => (dark ? 'Switch to light theme' : 'Switch to dark theme'),
     preset: 'Preset',
     presetAria: 'Choose preset',
@@ -64,6 +71,27 @@ const STR = {
     saveFirst: 'Save a scenario first',
     compareEnd: '— end —',
     compareChoose: '— Compare —',
+  },
+  es: {
+    switchTo: { de: 'Zu Deutsch wechseln', en: 'Switch to English', es: 'Cambiar a español' },
+    themeTitle: (dark: boolean) => (dark ? 'Cambiar al tema claro' : 'Cambiar al tema oscuro'),
+    preset: 'Preajuste',
+    presetAria: 'Elegir preajuste',
+    presetOption: '— Preajuste —',
+    savedScenarios: 'Escenarios guardados',
+    share: 'Compartir enlace',
+    save: 'Guardar',
+    saveTitle: 'Guardar escenario',
+    clearSaved: 'Borrar lo guardado',
+    clearTitle: 'Eliminar escenarios guardados',
+    reset: 'Restablecer',
+    resetTitle: 'Restablecer a los valores predeterminados',
+    print: 'Imprimir / PDF',
+    compare: '⚖ Comparar',
+    compareAria: 'Comparar con un escenario guardado',
+    saveFirst: 'Guarda antes un escenario',
+    compareEnd: '— terminar —',
+    compareChoose: '— Comparar —',
   },
 } as const;
 
@@ -104,8 +132,8 @@ export function Toolbar({
   lang, theme, state, preset, savedNames, compareName,
   onToggleLang, onToggleTheme, onPreset, onShare, onSave, onClearSaved, onReset, onStateChange, onCompare,
 }: Props): JSX.Element {
-  const de = lang === 'de';
   const t = STR[lang];
+  const next = nextLang(lang);
   return (
     <div className="toolbar">
       <ActionIcon
@@ -113,10 +141,10 @@ export function Toolbar({
         size="lg"
         radius="xl"
         onClick={onToggleLang}
-        title={t.switchToEn}
-        aria-label={t.switchToEn}
+        title={t.switchTo[next]}
+        aria-label={t.switchTo[next]}
       >
-        {de ? '🇬🇧' : '🇩🇪'}
+        {LANG_FLAG[next]}
       </ActionIcon>
       <ActionIcon
         variant="default"

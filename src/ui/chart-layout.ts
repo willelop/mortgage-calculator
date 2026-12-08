@@ -51,5 +51,5 @@ export function chartLayout(opts: ChartLayoutOpts = {}): Record<string, unknown>
   };
 }
 
-/** localized axis title helpers (the 'Jahr'/'Year' axis appears on 4 charts) */
-export const yearAxisTitle = (lang: Lang): string => (lang === 'de' ? 'Jahr' : 'Year');
+/** localized axis title helpers (the year axis appears on 4 charts) */
+export const yearAxisTitle = (lang: Lang): string => (lang === 'de' ? 'Jahr' : lang === 'es' ? 'Año' : 'Year');

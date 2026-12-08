@@ -3,7 +3,7 @@ import { Slider } from '@mantine/core';
 import {
   ParamDef, ParamState, McSpec, Dist, labelOf, helpOf, selectOptionLabel,
 } from '../engine/params';
-import { useLang } from '../i18n';
+import { Lang, useLang } from '../i18n';
 import { ParamLabelBits, ParamRow, unitOf } from './ParamRow';
 
 /** Shape of the per-key patch applied by the shared setter. */
@@ -21,6 +21,31 @@ const DIST_LABELS_DE: Record<Dist, string> = {
   normal: 'Normal',
   uniform: 'Gleichverteilt',
   triangular: 'Dreieck',
+};
+
+const DIST_LABELS_ES: Record<Dist, string> = {
+  lognormal: 'Lognormal',
+  normal: 'Normal',
+  uniform: 'Uniforme',
+  triangular: 'Triangular',
+};
+
+const MC_STR: Record<Lang, { toggleTitle: string; enrollAria: (l: string) => string; distAria: (l: string) => string }> = {
+  de: {
+    toggleTitle: 'In der Monte-Carlo-Simulation zufällig variieren',
+    enrollAria: (l) => `${l} in die Monte-Carlo-Simulation aufnehmen`,
+    distAria: (l) => `Verteilung für ${l}`,
+  },
+  en: {
+    toggleTitle: 'Vary randomly in the Monte Carlo simulation',
+    enrollAria: (l) => `Enroll ${l} in Monte Carlo`,
+    distAria: (l) => `Distribution for ${l}`,
+  },
+  es: {
+    toggleTitle: 'Variar aleatoriamente en la simulación de Monte Carlo',
+    enrollAria: (l) => `Incluir ${l} en Monte Carlo`,
+    distAria: (l) => `Distribución de ${l}`,
+  },
 };
 
 /** Immutable setter factory shared by ParamForm and EssentialsForm. */
@@ -100,13 +125,14 @@ export function McChip({
   const label = labelOf(def, lang);
   const spec = state.mc[def.key];
   const mcOn = spec?.enabled ?? false;
+  const mcT = MC_STR[lang];
   return (
-    <label className="mc-toggle" title={lang === 'de' ? 'In der Monte-Carlo-Simulation zufällig variieren' : 'Vary randomly in the Monte Carlo simulation'}>
+    <label className="mc-toggle" title={mcT.toggleTitle}>
       <input
         type="checkbox"
         checked={mcOn}
         onChange={(e) => spec && set(def.key, { mc: { ...spec, enabled: e.target.checked } })}
-        aria-label={lang === 'de' ? `${label} in die Monte-Carlo-Simulation aufnehmen` : `Enroll ${label} in Monte Carlo`}
+        aria-label={mcT.enrollAria(label)}
       />
       🎲 MC
     </label>
@@ -123,16 +149,18 @@ export function McEditor({
   const label = labelOf(def, lang);
   const spec = state.mc[def.key];
   if (!spec) return <></>;
+  const distLabels: Record<Dist, string> =
+    lang === 'de' ? DIST_LABELS_DE : lang === 'es' ? DIST_LABELS_ES : DIST_LABELS;
   return (
     <div className="param-mc">
       <select
         value={spec.dist}
         onChange={(e) => set(def.key, { mc: { ...spec, dist: e.target.value as Dist } })}
-        aria-label={lang === 'de' ? `Verteilung für ${label}` : `Distribution for ${label}`}
+        aria-label={MC_STR[lang].distAria(label)}
       >
         {(Object.keys(DIST_LABELS) as Dist[]).map((dist) => (
           <option key={dist} value={dist}>
-            {(lang === 'de' ? DIST_LABELS_DE : DIST_LABELS)[dist]}
+            {distLabels[dist]}
           </option>
         ))}
       </select>

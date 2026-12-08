@@ -4,7 +4,7 @@ import {
   PARAM_DEFS, MAIN_GROUPS, FORM_GROUPS, defVisible, paramIsOn,
   Group, FormTab, ParamDef, ParamState, formGroupLabel,
 } from '../engine/params';
-import { useLang } from '../i18n';
+import { Lang, useLang } from '../i18n';
 import { ValueBox, makeSetter, type Setter } from './ValueBox';
 import { useIsCompact } from './use-media-query';
 
@@ -12,6 +12,33 @@ interface Props {
   state: ParamState;
   onChange: (next: ParamState) => void;
 }
+
+const T: Record<Lang, { sectionsAria: string; tabHint: React.ReactNode; mcSummary: (n: number, total: number) => string }> = {
+  de: {
+    sectionsAria: 'Parameterbereiche',
+    tabHint: (
+      <>Die Tabs enthalten die <strong>Werte</strong> — ein deaktiviertes Merkmal wird gedimmt, und du schaltest Merkmale im <strong>⚙️ Optionen</strong>-Menü in der Kopfzeile ein oder aus. Mit dem <strong>🎲 MC</strong>-Knöpfchen variiert ein Wert in der Monte-Carlo-Simulation.</>
+    ),
+    mcSummary: (n, total) => `Zufallsannahmen: ${n} von ${total} Parametern variiert`,
+  },
+  en: {
+    sectionsAria: 'Parameter sections',
+    tabHint: (
+      <>The tabs hold the <strong>values</strong> — a disabled feature is dimmed, and you
+      switch features on or off in the <strong>⚙️ Options</strong> menu in the top bar.
+      The <strong>🎲 MC</strong> chip makes a value vary randomly in the Monte Carlo.</>
+    ),
+    mcSummary: (n, total) => `Randomness: ${n} of ${total} parameters enrolled`,
+  },
+  es: {
+    sectionsAria: 'Secciones de parámetros',
+    tabHint: (
+      <>Las pestañas contienen los <strong>valores</strong> — una característica desactivada se ve atenuada, y se activa o desactiva en el menú de <strong>⚙️ Opciones</strong> de la barra superior.
+      La etiqueta <strong>🎲 MC</strong> hace que un valor varíe aleatoriamente en Monte Carlo.</>
+    ),
+    mcSummary: (n, total) => `Aleatoriedad: ${n} de ${total} parámetros enrolados`,
+  },
+};
 
 /** One tab per FORM_GROUPS entry (roadmap 2c); Monte-Carlo enrollment lives
  *  inline on every mcable row (roadmap 2d). */
@@ -55,9 +82,7 @@ export function ParamForm({ state, onChange }: Props): JSX.Element {
         onChange={(v) => setTab((v ?? SECTIONS[0]) as FormTab)}
         keepMounted
       >
-        <Tabs.List
-          aria-label={lang === 'de' ? 'Parameterbereiche' : 'Parameter sections'}
-        >
+        <Tabs.List aria-label={T[lang].sectionsAria}>
           {SECTIONS.map((s) => (
             <Tabs.Tab key={s} value={s} leftSection={FORM_GROUPS.find((f) => f.key === s)?.icon}>
               {tabTitle(s)}
@@ -66,15 +91,7 @@ export function ParamForm({ state, onChange }: Props): JSX.Element {
         </Tabs.List>
       </Tabs>
 
-      <p className="muted tab-hint">
-        {lang === 'de' ? (
-          <>Die Tabs enthalten die <strong>Werte</strong> — ein deaktiviertes Merkmal wird gedimmt, und du schaltest Merkmale im <strong>⚙️ Optionen</strong>-Menü in der Kopfzeile ein oder aus. Mit dem <strong>🎲 MC</strong>-Knöpfchen variiert ein Wert in der Monte-Carlo-Simulation.</>
-        ) : (
-          <>The tabs hold the <strong>values</strong> — a disabled feature is dimmed, and you
-          switch features on or off in the <strong>⚙️ Options</strong> menu in the top bar.
-          The <strong>🎲 MC</strong> chip makes a value vary randomly in the Monte Carlo.</>
-        )}
-      </p>
+      <p className="muted tab-hint">{T[lang].tabHint}</p>
 
       {/* every panel stays mounted; inactive ones are display:none so state is never lost */}
       {SECTIONS.map((s) => (
@@ -99,9 +116,7 @@ export function ParamForm({ state, onChange }: Props): JSX.Element {
         onToggle={(e) => setDetailsOpen((e.target as HTMLDetailsElement).open)}
       >
         <summary>
-          🎲 {lang === 'de'
-            ? `Zufallsannahmen: ${enrolledCount} von ${mcDefs().length} Parametern variiert`
-            : `Randomness: ${enrolledCount} of ${mcDefs().length} parameters enrolled`}
+          🎲 {T[lang].mcSummary(enrolledCount, mcDefs().length)}
         </summary>
         <div className="mc-details-body">
           {PARAM_DEFS.filter((d) => d.group === 'correlations' && visible(d)).map((d) => (

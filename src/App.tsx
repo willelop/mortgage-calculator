@@ -18,7 +18,7 @@ import { RunsBar } from './ui/RunsBar';
 import { Warnings } from './ui/Warnings';
 import { Logo } from './ui/Logo';
 import { initialTheme, applyTheme, Theme } from './theme';
-import { useLang, setLang } from './i18n';
+import { useLang, setLang, nextLang } from './i18n';
 import { lsGet, lsSet, lsRemove } from './local-storage';
 import { useScenarios } from './ui/useScenarios';
 import {
@@ -31,7 +31,6 @@ export default function App(): JSX.Element {
   const restoredRef = useRef(false);
   const [theme, setTheme] = useState<Theme>(() => initialTheme());
   const lang = useLang();
-  const de = lang === 'de';
   const t = STR[lang];
 
   const toggleTheme = useCallback(() => {
@@ -194,7 +193,7 @@ export default function App(): JSX.Element {
     if (mountedOnce) return;
     setMountedOnce(true);
     if (restoredRef.current) showToast(t.restored);
-  }, [mountedOnce, showToast, de]);
+  }, [mountedOnce, showToast, lang]);
 
   // PWA service worker (roadmap 4d): production only, never under automation
   // (Playwright/webdriver) so e2e runs stay deterministic. Only notify when an
@@ -220,7 +219,7 @@ export default function App(): JSX.Element {
       navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showToast, de]);
+  }, [showToast, lang]);
 
   useEffect(() => {
     // Run the nominal scenario once on load so the user sees something immediately.
@@ -257,7 +256,7 @@ export default function App(): JSX.Element {
     } catch {
       setShareUrlModal(url);
     }
-  }, [state, showToast, de]);
+  }, [state, showToast, lang]);
 
   const { onPreset, suggestedName, save: saveScenario, deleteOne: deleteSavedOne, clearAll: clearSavedScenarios, load: loadScenario, setCompareName } = scenarios;
 
@@ -318,7 +317,7 @@ export default function App(): JSX.Element {
           preset={preset}
           savedNames={savedNames}
           compareName={compareName}
-          onToggleLang={() => setLang(de ? 'en' : 'de')}
+          onToggleLang={() => setLang(nextLang(lang))}
           onToggleTheme={toggleTheme}
           onPreset={onPreset}
           onShare={share}
