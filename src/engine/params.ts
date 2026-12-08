@@ -15,6 +15,7 @@
  */
 
 import { groupLabelDe, formGroupLabelDe } from './params-de';
+import { groupLabelEs, formGroupLabelEs } from './params-es';
 
 export { labelOf, helpOf, selectOptionLabel } from './params-de';
 
@@ -352,16 +353,18 @@ export function switchOn(state: ParamState, key: string): boolean {
 // --- UI language helpers (the switch itself lives in src/i18n.ts) ------------
 
 /** Localized group label for the tab bar and the Options menu. */
-export function groupLabel(g: Group, lang: 'de' | 'en'): string {
-  const de = groupLabelDe(g);
-  return lang === 'de' && de ? de : GROUP_LABELS[g];
+export function groupLabel(g: Group, lang: 'de' | 'en' | 'es'): string {
+  if (lang === 'de') return groupLabelDe(g) ?? GROUP_LABELS[g];
+  if (lang === 'es') return groupLabelEs(g) ?? GROUP_LABELS[g];
+  return GROUP_LABELS[g];
 }
 
 /** Localized label of a consolidated form tab (roadmap 2c). */
-export function formGroupLabel(key: FormTab, lang: 'de' | 'en'): string {
+export function formGroupLabel(key: FormTab, lang: 'de' | 'en' | 'es'): string {
   const def = FORM_GROUPS.find((f) => f.key === key);
-  const de = formGroupLabelDe(key);
-  return lang === 'de' && de ? de : def?.label ?? key;
+  if (lang === 'de') return formGroupLabelDe(key) ?? def?.label ?? key;
+  if (lang === 'es') return formGroupLabelEs(key) ?? def?.label ?? key;
+  return def?.label ?? key;
 }
 
 /** Whether a param's input row is visible (visibleWhen is evaluated against raw values). */

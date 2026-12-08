@@ -3,7 +3,7 @@ import { Button } from '@mantine/core';
 import {
   PARAM_DEFS, PARAM_MAP, defVisible, paramIsOn, ParamDef, ParamState,
 } from '../engine/params';
-import { useLang } from '../i18n';
+import { Lang, useLang } from '../i18n';
 import { ValueBox, makeSetter } from './ValueBox';
 import { useIsCompact } from './use-media-query';
 
@@ -30,6 +30,27 @@ interface Props {
   showFirstRunHint?: boolean;
 }
 
+const STR: Record<Lang, { title: string; hint: string; firstRunHint: string; showAll: string }> = {
+  de: {
+    title: 'Deine Situation',
+    hint: 'Diese 9 Werte reichen für ein erstes Ergebnis — drücke ▶ Los.',
+    firstRunHint: 'Fülle die 9 Werte aus und drücke ▶ Starten. Alles andere hat sinnvolle Standardwerte.',
+    showAll: 'Alle Eingaben zeigen →',
+  },
+  en: {
+    title: 'Your situation',
+    hint: 'These 9 values are enough for a first result — press ▶ Run.',
+    firstRunHint: 'Fill the 9 values, then press ▶ Run. Everything else has sensible defaults.',
+    showAll: 'Show all inputs →',
+  },
+  es: {
+    title: 'Tu situación',
+    hint: 'Estos 9 valores bastan para un primer resultado — pulsa ▶ Ejecutar.',
+    firstRunHint: 'Rellena los 9 valores y pulsa ▶ Ejecutar. Todo lo demás tiene valores predeterminados razonables.',
+    showAll: 'Mostrar todos los datos →',
+  },
+};
+
 export function EssentialsForm({
   state, onChange, hidden, onShowAll, touched, showFirstRunHint,
 }: Props): JSX.Element {
@@ -40,15 +61,12 @@ export function EssentialsForm({
   const defs = ESSENTIALS_ORDER.map((k) => PARAM_MAP[k]).filter(
     (d): d is ParamDef => Boolean(d) && defVisible(d, state.values),
   );
+  const t = STR[lang];
 
   return (
     <div className="card essentials" hidden={hidden} data-testid="essentials-card">
-      <h2>{lang === 'de' ? 'Deine Situation' : 'Your situation'}</h2>
-      <p className="muted essentials-hint">
-        {lang === 'de'
-          ? 'Diese 9 Werte reichen für ein erstes Ergebnis — drücke ▶ Los.'
-          : 'These 9 values are enough for a first result — press ▶ Run.'}
-      </p>
+      <h2>{t.title}</h2>
+      <p className="muted essentials-hint">{t.hint}</p>
       {defs.map((d) => (
         <ValueBox
           key={d.key}
@@ -61,11 +79,7 @@ export function EssentialsForm({
         />
       ))}
       {showFirstRunHint && (
-        <p className="muted essentials-first-hint" data-testid="first-run-hint">
-          {lang === 'de'
-            ? 'Fülle die 9 Werte aus und drücke ▶ Starten. Alles andere hat sinnvolle Standardwerte.'
-            : 'Fill the 9 values, then press ▶ Run. Everything else has sensible defaults.'}
-        </p>
+        <p className="muted essentials-first-hint" data-testid="first-run-hint">{t.firstRunHint}</p>
       )}
       <Button
         className="essentials-show-all"
@@ -74,7 +88,7 @@ export function EssentialsForm({
         onClick={onShowAll}
         data-testid="show-all-inputs"
       >
-        {lang === 'de' ? 'Alle Eingaben zeigen →' : 'Show all inputs →'}
+        {t.showAll}
       </Button>
     </div>
   );

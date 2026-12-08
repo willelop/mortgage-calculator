@@ -4,13 +4,46 @@ import {
   PARAM_DEFS, MAIN_GROUPS, GROUP_ICONS, defVisible, paramIsOn, setParamOn,
   ParamDef, ParamState, groupLabel, labelOf,
 } from '../engine/params';
-import { useLang } from '../i18n';
+import { Lang, useLang } from '../i18n';
 import { ParamLabelBits } from './ParamRow';
 
 interface Props {
   state: ParamState;
   onChange: (next: ParamState) => void;
 }
+
+const T: Record<Lang, {
+  menu: string; menuTitle: string; head: string; close: string;
+  enableAria: (l: string) => string; on: string; off: string;
+}> = {
+  de: {
+    menu: 'Optionen',
+    menuTitle: 'Merkmale ein- oder ausschalten',
+    head: '⚙️ Merkmale ein / aus',
+    close: 'Optionen schließen',
+    enableAria: (l) => `${l} aktivieren`,
+    on: 'ein',
+    off: 'aus',
+  },
+  en: {
+    menu: 'Options',
+    menuTitle: 'Enable or disable features',
+    head: '⚙️ Features on / off',
+    close: 'Close options',
+    enableAria: (l) => `Enable ${l}`,
+    on: 'on',
+    off: 'off',
+  },
+  es: {
+    menu: 'Opciones',
+    menuTitle: 'Activar o desactivar características',
+    head: '⚙️ Características sí / no',
+    close: 'Cerrar opciones',
+    enableAria: (l) => `Activar ${l}`,
+    on: 'sí',
+    off: 'no',
+  },
+};
 
 /**
  * Toolbar menu holding every enable/disable control in one place.
@@ -53,9 +86,9 @@ export function OptionsMenu({ state, onChange }: Props): JSX.Element {
             onClick={() => setOpen(!open)}
             aria-expanded={open}
             aria-haspopup="menu"
-            title={lang === 'de' ? 'Merkmale ein- oder ausschalten' : 'Enable or disable features'}
+            title={T[lang].menuTitle}
           >
-            ⚙️ {lang === 'de' ? 'Optionen' : 'Options'} ({defs.filter((d) => isEnabled(d)).length}/{defs.length})
+            ⚙️ {T[lang].menu} ({defs.filter((d) => isEnabled(d)).length}/{defs.length})
           </Button>
         </Popover.Target>
         {open && (
@@ -63,12 +96,12 @@ export function OptionsMenu({ state, onChange }: Props): JSX.Element {
             <div className="opt-backdrop" onClick={() => setOpen(false)} />
             <Popover.Dropdown className="opt-panel" role="menu">
               <div className="opt-panel-head">
-                <strong>{lang === 'de' ? '⚙️ Merkmale ein / aus' : '⚙️ Features on / off'}</strong>
+                <strong>{T[lang].head}</strong>
                 <button
                   type="button"
                   className="opt-close"
                   onClick={() => setOpen(false)}
-                  aria-label={lang === 'de' ? 'Optionen schließen' : 'Close options'}
+                  aria-label={T[lang].close}
                 >
                   ✕
                 </button>
@@ -88,11 +121,11 @@ export function OptionsMenu({ state, onChange }: Props): JSX.Element {
                           aria-label={
                             d.kind === 'switch'
                               ? labelOf(d, lang)
-                              : lang === 'de' ? `${labelOf(d, lang)} aktivieren` : `Enable ${labelOf(d, lang)}`
+                              : T[lang].enableAria(labelOf(d, lang))
                           }
                         />
                         <ParamLabelBits def={d} lang={lang} />
-                        <span className="unit">{isEnabled(d) ? (lang === 'de' ? 'ein' : 'on') : (lang === 'de' ? 'aus' : 'off')}</span>
+                        <span className="unit">{isEnabled(d) ? T[lang].on : T[lang].off}</span>
                       </label>
                     ))}
                   </div>

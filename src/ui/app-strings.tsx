@@ -1,4 +1,4 @@
-/** App-level UI strings (DE/EN). Extracted from App.tsx (roadmap v4 1a)
+/** App-level UI strings (DE/EN/ES). Extracted from App.tsx (roadmap v4 1a)
  *  so string changes don't re-open the app shell. English is the test language.
  *  `.tsx` because the `assumptions` entries hold JSX fragments. */
 export const STR = {
@@ -95,6 +95,54 @@ export const STR = {
         <li>Owner-occupied property capital gains are tax-free after §23 EStG&apos;s 10-year holding period (toggleable).</li>
         <li>No income tax effects (e.g. no depreciation, no tax deductibility — self-use only).</li>
         <li>Check the parameter tooltips in the form for details on each assumption.</li>
+      </>
+    ),
+  },
+  es: {
+    sharedLoaded: 'Escenario compartido cargado.',
+    restored: 'Se restauró tu última sesión.',
+    newVersion: '🔄 Nueva versión instalada — recarga la página.',
+    mcFailed: 'Monte Carlo falló: ',
+    copied: 'Enlace copiado al portapapeles.',
+    myScenario: 'Mi escenario',
+    savedToast: (name: string) => `Escenario «${name}» guardado.`,
+    loadedToast: (name: string) => `Escenario «${name}» cargado.`,
+    clearedToast: 'Escenarios guardados eliminados.',
+    resetToast: 'Restablecido a los valores predeterminados.',
+    showEssentialsOnly: 'Mostrar solo lo esencial',
+    h1: 'Comprar o alquilar — Calculadora hipotecaria',
+    germany: 'Alemania',
+    subtitle: 'Análisis determinista + Monte Carlo. Todos los datos permanecen en tu navegador.',
+    mainAreaAria: 'Área principal',
+    inputsTab: '✏️ Datos',
+    resultsTab: '📊 Resultados',
+    assumptionsTitle: 'Supuestos y límites del modelo',
+    comparedWith: 'Comparado con',
+    endComparison: 'Terminar comparación',
+    footer: '100 % en el navegador, generado con IA (Mistral Vibe) — listo para GitHub Pages. Ningún dato sale de tu navegador.',
+    saveModalTitle: 'Guardar escenario localmente',
+    scenarioName: 'Nombre del escenario',
+    cancel: 'Cancelar',
+    save: 'Guardar',
+    savedList: 'Escenarios guardados:',
+    deleteAria: (name: string) => `Eliminar ${name}`,
+    shareTitle: 'Compartir enlace',
+    sharedLinkAria: 'Enlace compartido',
+    close: 'Cerrar',
+    clearConfirmTitle: '¿Eliminar todos los escenarios guardados?',
+    resetConfirmTitle: '¿Restablecer a los valores predeterminados?',
+    clearConfirmBody: 'Todos los escenarios guardados localmente se eliminarán de forma permanente.',
+    resetConfirmBody: 'Todos los datos actuales se restablecerán a los valores predeterminados alemanes.',
+    delete: 'Eliminar',
+    reset: 'Restablecer',
+    errorTitle: 'Error',
+    assumptions: (
+      <>
+        <li>La comparación de patrimonio asume los mismos ingresos en ambos escenarios; toda la diferencia mensual de coste entre comprar y alquilar se invierte (o retira) en la rama de alquiler.</li>
+        <li>Los impuestos de inversión modelan la Abgeltungsteuer alemana con exención parcial y mínimo exento al retirar/vender; la Vorabpauschale se cobra anualmente (desactivable).</li>
+        <li>Las plusvalías de la vivienda habitual quedan exentas tras el plazo de 10 años del §23 EStG (desactivable).</li>
+        <li>Sin efectos del impuesto sobre la renta (p. ej., sin amortización deducible ni deducibilidad fiscal — solo uso propio).</li>
+        <li>Los detalles de cada supuesto están en las ayudas de los parámetros del formulario.</li>
       </>
     ),
   },
