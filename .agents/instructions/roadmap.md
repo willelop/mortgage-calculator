@@ -29,7 +29,7 @@ personal data.
 
 ## Priority 1 — Feature profiles (presets of enabled fields)
 
-### 1a. Model-depth feature profiles: Simple / Standard / Full detail
+### 1a. Model-depth feature profiles: Simple / Standard / Full detail (Done 2026-12: applyFeatureProfile/currentProfile/FEATURE_PROFILES in params.ts, SegmentedControl in the Options menu head, profiles.test.ts 6 tests)
 
 Add a **profile** concept: one select applies a whole on/off configuration to
 the feature switches. Three profiles (metadata lives in the engine, so tests

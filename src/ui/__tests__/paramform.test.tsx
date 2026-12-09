@@ -26,6 +26,15 @@ beforeAll(() => {
       }),
     });
   }
+  // Mantine's FloatingIndicator (SegmentedControl in the Options menu) needs it
+  if (!window.ResizeObserver) {
+    class ResizeObserverStub {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    window.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+  }
 });
 
 /** Wraps ParamForm + OptionsMenu over one shared ParamState, like App does. */

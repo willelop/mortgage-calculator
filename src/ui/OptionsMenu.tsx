@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Popover, Checkbox, Button } from '@mantine/core';
+import { Popover, Checkbox, Button, SegmentedControl } from '@mantine/core';
 import {
   PARAM_DEFS, MAIN_GROUPS, GROUP_ICONS, defVisible, paramIsOn, setParamOn,
+  applyFeatureProfile, currentProfile, FEATURE_PROFILES, ProfileKey,
   ParamDef, ParamState, groupLabel, labelOf,
 } from '../engine/params';
 import { useLang } from '../i18n';
@@ -73,6 +74,27 @@ export function OptionsMenu({ state, onChange }: Props): JSX.Element {
                   ✕
                 </button>
               </div>
+              {/* Feature profile (roadmap v6 1a): one select applies a whole on/off set. */}
+              <SegmentedControl
+                fullWidth
+                size="xs"
+                aria-label={lang === 'de' ? 'Merkmale-Profil wählen' : 'Choose feature profile'}
+                value={currentProfile(state)}
+                onChange={(k) => onChange(applyFeatureProfile(state, k as ProfileKey))}
+                data={[
+                  ...FEATURE_PROFILES.map((p) => ({
+                    value: p.key,
+                    label: `${p.icon} ${lang === 'de' ? p.labelDe : p.label}`,
+                  })),
+                  ...(currentProfile(state) === 'custom'
+                    ? [{
+                        value: 'custom' as const,
+                        disabled: true,
+                        label: lang === 'de' ? '✳️ Individuell' : '✳️ Custom',
+                      }]
+                    : []),
+                ]}
+              />
               {MAIN_GROUPS.map((g) => {
                 const gdefs = defs.filter((d) => d.group === g);
                 if (gdefs.length === 0) return null;

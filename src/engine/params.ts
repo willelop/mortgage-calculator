@@ -382,3 +382,60 @@ export function setParamOn(state: ParamState, def: ParamDef, on: boolean): Param
     ? { ...state, values: { ...state.values, [def.key]: on ? 1 : 0 } }
     : { ...state, on: { ...state.on, [def.key]: on } };
 }
+
+// --- Feature profiles (roadmap v6 1a) ---------------------------------------
+// One select applies a whole on/off configuration to the feature switches.
+// Profiles set on-state only; values are never touched (a disabled param keeps
+// its value, per num() semantics).
+
+export type ProfileKey = 'simple' | 'standard' | 'full';
+
+/** "Simple" turns these advanced extras off on top of the registry defaults. */
+const SIMPLE_OFF = new Set([
+  'sondertilgung_pct',
+  'sondertilgung_eur',
+  'kaution_yield_pct',
+  'rent_upfront_costs',
+  'maintenance_lump_amount',
+  'hausgeld_annual',
+]);
+
+/** UI metadata for the profile select (engine-side so tests can pin it). */
+export const FEATURE_PROFILES: { key: ProfileKey; icon: string; label: string; labelDe: string }[] = [
+  { key: 'simple', icon: '🧭', label: 'Simple', labelDe: 'Einfach' },
+  { key: 'standard', icon: '⚙️', label: 'Standard', labelDe: 'Standard' },
+  { key: 'full', icon: '🧩', label: 'Full detail', labelDe: 'Alle Merkmale' },
+];
+
+/** Defs that appear in the Options menu (always-on params have no on/off UI). */
+function profiledDefs(): ParamDef[] {
+  return PARAM_DEFS.filter((d) => d.toggleable !== false || d.kind === 'switch');
+}
+
+/** Target on-state of a def under a profile. */
+function profileTarget(def: ParamDef, key: ProfileKey): boolean {
+  const switchDefault = def.kind === 'switch' ? def.default !== 0 : undefined;
+  if (key === 'full') return true;
+  if (key === 'standard') return switchDefault ?? def.defaultOn ?? true;
+  return (switchDefault ?? def.defaultOn ?? true) && !SIMPLE_OFF.has(def.key);
+}
+
+/** Apply a feature profile: set the on-state of every Options-menu entry. */
+export function applyFeatureProfile(state: ParamState, key: ProfileKey): ParamState {
+  let next = state;
+  for (const def of profiledDefs()) {
+    const target = profileTarget(def, key);
+    if (paramIsOn(next, def) !== target) next = setParamOn(next, def, target);
+  }
+  return next;
+}
+
+/** Which profile the current on-state matches, or 'custom' when drifted. */
+export function currentProfile(state: ParamState): ProfileKey | 'custom' {
+  const defs = profiledDefs();
+  for (const key of ['standard', 'simple', 'full'] as ProfileKey[]) {
+    const applied = applyFeatureProfile(state, key);
+    if (defs.every((d) => paramIsOn(state, d) === paramIsOn(applied, d))) return key;
+  }
+  return 'custom';
+}

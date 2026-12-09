@@ -448,6 +448,9 @@ html[data-theme='dark'] .param-box:has(.mc-toggle input:checked) .mc-toggle { co
   padding: 6px 12px 10px;
   box-shadow: var(--shadow-pop);
 }
+.opt-panel .mantine-SegmentedControl-root {
+  margin: 8px 0 4px;
+}
 .opt-group h3 {
   margin: 12px 0 4px;
   font-size: 0.72rem;
