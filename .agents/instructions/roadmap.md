@@ -1,215 +1,201 @@
-# Roadmap v5 — Engine correctness & insight
+# Roadmap v6 — Feature profiles & code structure
 
-Written 2026-12 after a full engine audit (simulate.ts, mortgage.ts, invest.ts,
-monte-carlo.ts, sensitivity.ts, warnings.ts) that followed the completed v4
-code-reduction pass. Motivation: the mechanics are sound (default-scenario
-numbers verified against hand calculation: payment, t0 net worth, rent totals,
-Restschuld), but the audit found **one real tax bug, two accounting
-inconsistencies and two places where the engine computes something the user
-never sees**. v5 is therefore small and surgical: fix what is wrong, surface
-what is hidden, and add the two cheap insight features the engine already
-makes possible.
+Written 2026-12 after a code review that followed the fully completed v5
+(engine correctness & insight). The engine and UI are in good shape (163 unit
+tests + 8 Playwright e2e, all v5 items done); this pass is about **usability
+of the feature-toggle surface** and **two structural refactors** the review
+identified:
 
-Read `.agents/instructions/engine.md` before touching engine files. The
-"How to execute" rules from v4 still apply verbatim: invariants win over
-steps; full gate (`npx tsc --noEmit`, `npx vitest run`, `npm run build`,
-`npx playwright test`) before every commit; one item per commit, mark
-`(Done YYYY-MM: …)` in the same commit; DE/EN output stays symmetric
-(English is the test language); pushes happen from the user's machine;
-`plan/` stays gitignored; never commit personal data.
+1. The `Preset` type already supports `on?: Record<string, boolean>` and
+   `applyPreset()` merges it — but no preset uses it. The plumbing for
+   "presets of enabled fields" exists and is unused.
+2. The toggle surface is small and profile-friendly: 8 `kind: 'switch'`
+   params + ~14 toggleable params (6 of them "advanced extras", 2 default-off).
+   Users must flip them one by one; there is no "model depth" concept.
+3. `simulate.ts` (583 lines) holds a ~400-line `runScenario()` — the last big
+   single function in the codebase. `state-io.ts` (391 lines) mixes
+   save/share/localStorage/presets.
+
+Read `.agents/instructions/engine.md` before touching engine files and
+`.agents/instructions/ui.md` before touching UI files. The "How to execute"
+rules from v4/v5 still apply verbatim: invariants win over steps; full gate
+(`npx tsc --noEmit`, `npx vitest run`, `npm run build`, `npx playwright test`)
+before every commit; one item per commit, mark `(Done YYYY-MM: …)` in the same
+commit; DE/EN output stays symmetric (English is the test language); pushes
+happen from the user's machine; `plan/` stays gitignored; never commit
+personal data.
 
 ---
 
-## Priority 1 — Correctness fixes (each with a failing-first test)
+## Priority 1 — Feature profiles (presets of enabled fields)
 
-### 1a. Vorabpauschale must raise the cost basis (bug) (Done 2026-12: basis += vorab in vorabpauschaleTax; default scenario rent terminal 709 987 → 748 498 €, buy unchanged — drift on record)
+### 1a. Model-depth feature profiles: Simple / Standard / Full detail
 
-`invest.ts` `vorabpauschaleTax()` deducts the tax from `p.value` but leaves
-`p.basis` untouched. Under § 18 InvStG the Vorabpauschale is treated as
-reinvested: the steuerlicher Anschaffungswert increases by the Vorabpauschale
-amount, so those gains must NOT be taxed again at liquidation. Today they are
-— verified numerically: portfolio 100 k → 111.5 k, Vorabpauschale tax ~330 €,
-liquidation tax still computed on the full gain. Small per year, but it
-compounds over a 25-year horizon and biases both branches (the bigger
-portfolio is over-taxed more).
+Add a **profile** concept: one select applies a whole on/off configuration to
+the feature switches. Three profiles (metadata lives in the engine, so tests
+can pin it):
 
-**Steps:**
-1. In `vorabpauschaleTax()`: after deducting the tax, add the taxable Vorabpauschale
-   amount (`vorab`, not the tax) to `p.basis`. Keep the value deduction as is.
-2. New test in `invest.test.ts`: run 2 growth years with `vorabpauschaleTax`
-   applied between them; assert `payableTax()` after the Vorabpauschale is
-   strictly smaller than without it, and equals the tax on the gain that was
-   never pre-taxed. Assert `basis > initial` after the Vorabpauschale.
-3. Check `realism.test.ts` / `invariants.test.ts` for numbers that shift; update
-   expectations only where the old number encoded the double taxation.
+| Key | Label (EN / DE) | Meaning |
+|---|---|---|
+| `simple` | Simple / Einfach | Registry-default on-state with the 6 "advanced extras" forced off — the fewest fields, honest baseline retained |
+| `standard` | Standard / Standard | Exactly the registry defaults (`defaultOn ?? true`; switches: `default !== 0`) |
+| `full` | Full detail / Alle Merkmale | Every toggleable param and every switch on |
 
-**Done when:** the new test proves the basis raise; full gate green; a
-default-scenario terminal diff is re-printed in the commit body so the drift
-is on record.
-
-### 1b. Kaution is not a cost — stop counting top-ups in the cum-cost series (Done 2026-12: kautionDelta no longer added to cumRent; kautionTopUps removed; test asserts rent = spend only and kaution asset still tracked)
-
-The Kaution (3× cold rent, refundable deposit) is an asset: it sits in
-`nwRent` and comes back at move-out. Yet `simulate.ts` adds every Kaution
-top-up (`kautionDelta > 0`) to `rentCumCost`, while the initial deposit is
-NOT in the series — so the "cumulative cost of staying" chart mixes a
-refundable transfer into a cost series, inconsistently (a rent decrease even
-*reduces* cumRent again). Magnitude is small (~3 k€ over 25 y in the default
-scenario) but the semantics are wrong and the raw table makes it visible.
+The "advanced extras" (`SIMPLE_OFF` set): `sondertilgung_pct`,
+`sondertilgung_eur`, `kaution_yield_pct`, `rent_upfront_costs`,
+`maintenance_lump_amount`, `hausgeld_annual`.
+Deliberately NOT off in Simple: the default-on switches
+(`vorabpauschale`, `freed_cash_invested`, `sell_at_horizon`,
+`capital_gains_tax_before_10y`, `energy_upkeep`, `ltv_rate_surcharge`) — they
+are part of the honest baseline, and `freed_cash_invested: off` actively
+biases the comparison (the engine already warns about it).
 
 **Steps:**
-1. In the year block of `runScenario()`: remove the `cumRent += kautionDelta`
-   line (keep `flow(rentPortfolio, -kautionDelta)` — the cash still moves,
-   and keep `kautionTopUps` for the drivers if referenced).
-2. Audit `drivers.rentPaidTotal` (= `cumRent`): after the fix it is "rent +
-   Nebenkosten paid", matching its doc comment — update the comment if needed.
-3. Update `realism.test.ts` / `simulate.test.ts` expectations that encoded the
-   top-ups; the cum-cost chart and raw table need no code change.
-4. `results-strings.ts`: if any description mentions "incl. Kaution", drop it.
 
-**Done when:** `rentCumCost` changes only with actual housing spend; tests
-state the Kaution exclusion explicitly; full gate green.
+1. `src/engine/params.ts` — after `setParamOn()`, add:
+   - `export type ProfileKey = 'simple' | 'standard' | 'full';`
+   - `const SIMPLE_OFF = new Set([...the six keys above...]);`
+   - `export const FEATURE_PROFILES: { key: ProfileKey; icon: string; label: string; labelDe: string }[]`
+     — `simple` 🧭 "Simple"/"Einfach", `standard` ⚙️ "Standard", `full` 🧩
+     "Full detail"/"Alle Merkmale". (UI metadata here so engine tests can pin it.)
+   - `export function applyFeatureProfile(state: ParamState, key: ProfileKey): ParamState`
+     — iterate `PARAM_DEFS`; skip defs with `toggleable === false && kind !== 'switch'`
+     (always-on, no menu entry). For the rest compute the target on-state and
+     apply it via `setParamOn(state, def, target)` (it already handles switch
+     vs toggleable in one place):
+     - `standard` → `def.kind === 'switch' ? def.default !== 0 : (def.defaultOn ?? true)`
+     - `full` → `true`
+     - `simple` → `def.kind === 'switch' ? def.default !== 0 : !(SIMPLE_OFF.has(def.key))`
+     Note: profiles set on-state only; **values are never touched** (a disabled
+     param keeps its value, per the existing `num()` semantics).
+   - `export function currentProfile(state: ParamState): ProfileKey | 'custom'`
+     — for each candidate key in order `['standard', 'simple', 'full']`, run
+     `applyFeatureProfile(state, key)` and compare `paramIsOn(state, d)` vs
+     `paramIsOn(applied, d)` over the profiled defs; return the first match,
+     else `'custom'`. (`standard` matches any state that equals the defaults,
+     so a hand-toggled state is `custom`, not silently re-labelled.)
+2. `src/ui/OptionsMenu.tsx` — in the panel head, under the title row, add a
+   Mantine `SegmentedControl` (full width, `size="xs"`):
+   - data = `FEATURE_PROFILES` mapped to `{ value: key, label: \`${icon} ${lang==='de'?labelDe:label}\` }`,
+     plus when `currentProfile(state) === 'custom'` a fourth entry
+     `{ value: 'custom', label: '✳️ Custom'/'✳️ Individuell', disabled: true }`
+     so the drifted state is visibly labelled.
+   - `value={currentProfile(state)}`, `onChange={(k) => onChange(applyFeatureProfile(state, k as ProfileKey))}`.
+   Keep the existing on/off checkbox list below untouched.
+3. Tests — new `src/engine/__tests__/profiles.test.ts`:
+   - `defaultState()` → `currentProfile === 'standard'`.
+   - `full`: every profiled def has `paramIsOn === true` after applying.
+   - `simple`: the six `SIMPLE_OFF` keys are off; `vorabpauschale`,
+     `freed_cash_invested`, `sell_at_horizon` remain on; round-trip
+     `currentProfile(applyFeatureProfile(defaultState(), 'simple')) === 'simple'`.
+   - Toggle one switch off from the default → `currentProfile === 'custom'`.
+   - Profiles don't change values: `runScenario(applyFeatureProfile(state, 'standard'))`
+     deep-equals `runScenario(state)` for a default state AND for a state with
+     several toggles flipped (profiles only rearrange on-state; `standard`
+     applying to an already-default state must be a no-op result-wise).
+4. Optional cheap e2e (extend an existing Playwright spec): open Options,
+   click the "Full detail" segment, assert the count in the Options button
+   becomes `total/total`.
 
-### 1c. Surface the Bereitstellungszinsen (commitment interest) (Done 2026-12: totalCommitment on ScenarioResult + key-number Stat when > 0, commitment column in the amortization table/CSV, germanAnnuityPayment deleted)
+**Done when:** the profile select appears in the Options menu and switching
+profiles visibly enables/disables whole sets of fields; `runScenario(defaultState())`
+is byte-identical to before (invariants tests pass untouched); full gate green.
 
-`mortgageSchedule()` computes `commitment[]`, `totalCommitment` and
-`paidUntil` — none of them is read outside mortgage.ts (verified by grep).
-Users who set `draw_months > 0` pay real money that appears nowhere: it is
-inside `payment[]` (so inside cumBuy) but never broken out, so the staged-
-draw scenario looks cheaper to set up than it is.
+### 1b. Scenario presets gain on-state (and fix the condo preset)
+
+`applyPreset()` already merges `p.on`, but no preset sets it. There is one
+live inconsistency: **"Starter flat — 350 k€ condo"** sets
+`hausgeld_annual: 2400` while Hausgeld is default-off — the value is dead
+(`num()` returns 0) and the preset doesn't model what its description promises.
 
 **Steps:**
-1. `ScenarioResult` gains `totalCommitment: number` (pass through from the
-   mortgage result).
-2. Results key numbers (`Results.tsx` + `results-strings.ts` DE/EN): a new
-   `Stat`, only rendered when `totalCommitment > 0` — same pattern as
-   `restschuldAtFixation`.
-3. `RawDataTable` / `RAW_COLS`: add a "commitment (EUR)" column to the yearly
-   buy table (yearly sum of the monthly slices; requires passing the mortgage
-   result or a per-year commitment array into the raw-table spec — follow the
-   existing `TableCol` pattern, extending `ScenarioResult` with a
-   `commitmentByYear: number[]` is acceptable if cleaner).
-4. While there: `germanAnnuityPayment()` in mortgage.ts is used only by tests —
-   either delete it and its test, or leave with a `/** test helper */` note;
-   prefer deletion.
-5. Tests: `mortgage.test.ts` already covers the draw phase; add an assertion
-   that `totalCommitment` flows into `ScenarioResult`.
 
-**Done when:** a staged-draw default scenario shows the commitment interest in
-the key numbers and the raw table; grep shows no unused `commitment` plumbing;
+1. `src/engine/state-io.ts` — add `on: { hausgeld_annual: true }` to the
+   "Starter flat — 350 k€ condo" preset.
+2. Audit the other presets for the same pattern (a value set for a param that
+   is default-off: `maintenance_lump_amount`, `hausgeld_annual`,
+   `kaution_yield_pct` are the candidates) — fix any further hits the same way.
+3. Test in `state-io.test.ts`: applying the condo preset yields
+   `paramIsOn(hausgeld_annual) === true` and `num(state, 'hausgeld_annual') === 2400`.
+
+**Done when:** the condo preset actually charges Hausgeld; preset audit recorded
+in the commit body; full gate green.
+
+---
+
+## Priority 2 — Structure (pure refactors, byte-identical results)
+
+### 2a. Split `runScenario()` into phase helpers
+
+`simulate.ts` is 583 lines with `runScenario()` alone ~400 lines (setup,
+year loop mixing buy/rent/common concerns, terminal & drivers). Split it
+file-locally, exports unchanged:
+
+1. Extract a file-local `SimCtx` interface holding the mutable per-simulation
+   state (portfolios, kaution, cumulators, warnings input…).
+2. Extract named helpers, each taking the ctx: `initCtx()` (setup:
+   transaction costs, loan, t0 net worth), `buyYear(ctx, year, shocks)`,
+   `rentYear(ctx, year, shocks)`, `finish(ctx)` (terminal sale, drivers,
+   warnings, follow-up stats). `runScenario()` becomes: init → loop
+   { buyYear; rentYear } → finish.
+3. **No behavior change**: every helper is a pure move of existing code (same
+   statements, same order). The invariants/realism/simulate test suites pin the
+   numbers — they must pass UNTOUCHED.
+4. Update the structure section of `.agents/instructions/engine.md` (one
+   sentence on the phase layout).
+
+**Done when:** `runScenario()` is ≤ ~60 lines; all tests pass with zero
+expectation changes; full gate green.
+
+### 2b. Split presets out of `state-io.ts`
+
+1. Move `Preset`, `PRESETS`, `presetName()`, `presetDescription()`,
+   `applyPreset()` into a new `src/engine/presets.ts`.
+2. `state-io.ts` re-exports them (`export * from './presets'`) so existing
+   imports keep working; then update the direct importers (`useScenarios.ts`,
+   `Toolbar.tsx`, and any test importing presets) to import from `./presets`
+   / `../engine/presets` and drop the re-export.
+3. Test imports updated; no test logic changes.
+
+**Done when:** `state-io.ts` holds only encode/decode/localStorage concerns;
 full gate green.
 
-### 1d. Disagio effective rate must exclude Sondertilgung (Done 2026-12: IRR basis is a Sondertilgung-free re-run of the schedule; invariance test added)
-
-`simulate.ts` computes `effectiveFixedRatePct` via IRR over `payment[0]` and
-`restschuldAtFixation` — but `restschuldAtFixation` reflects Sondertilgung
-payments. With a Sondertilgung active, the displayed "effective rate"
-conflates the Disagio effect with voluntary extra repayments (higher Restschuld
-reduction ⇒ distorted IRR).
-
-**Steps:**
-1. Run a second `mortgageSchedule` with `sondertilgungPct: 0,
-   sondertilgungEur: 0` when `disagioPct > 0 && shapeNum === 0` (cheap, once
-   per scenario) and compute the IRR from that schedule's `payment[0]` and
-   balance at fixation.
-2. Document in the `effectiveFixedRatePct` doc comment that it is the
-   Disagio-only effective rate.
-3. Test: same state with and without Sondertilgung must yield the SAME
-   `effectiveFixedRatePct` (that is the point); existing disagio tests keep
-   passing or are updated to the no-sonder basis.
-
-**Done when:** the new invariance test passes; full gate green.
-
 ---
 
-## Priority 2 — Insight the engine already enables
+## Priority 3 — Backlog (not scheduled; pick when needed)
 
-### 2a. Warn when the renter's savings run dry (Done 2026-12: renterDepletedYear on ScenarioResult, tracked in the freed-cash flow; warning wired through engine/warnings.ts → Warnings.tsx with DE/EN text)
+- **JSON export/import of a full configuration** — share link exists, but a
+  downloadable/importable file is handy for advisor conversations and keeping
+  scenario variants. Reuse the share-link payload format.
+- **Monte-Carlo awareness of the follow-up period** — the post-fixation
+  payment (v5.1 follow-up feature) is deterministic in MC; consider varying
+  the follow-up rate instead of keeping the nominal one.
+- **Group-level quick actions in the Options menu** — "all on / all off" per
+  group, next to the profile select.
+- **Break-even annotation in the net-worth chart** — `breakEvenYear` exists in
+  the engine and the Drivers card; a vertical marker in NetWorthChart would
+  make it visible where users look first.
 
-`flow()` / `withdrawGross()` silently cap withdrawals at the portfolio value:
-a renter whose savings can't cover the cost difference just stops saving
-(`rentPortfolio` floors at 0) with no signal. Net worth keeps looking fine
-while the model quietly assumes external income. This materially changes the
-buy-vs-rent answer in tight-cashflow scenarios.
+## Explicit non-goals
 
-**Steps:**
-1. In `simulate.ts`, track whether `rentPortfolio.value` ever hit ~0 while a
-   negative `d` (rent more expensive than owning) needed funding.
-2. Add `renterDepletedYear: number | null` to `ScenarioResult` (first year it
-   happened; null otherwise).
-3. New warning in `engine/warnings.ts` (same shape as `sondertilgungWarning`)
-   → `Warnings.tsx` DE/EN message: "Ab Jahr X reichen die Ersparnisse nicht
-   mehr, um die Mietdifferenz zu zahlen — das Modell nimmt anderes Einkommen
-   an." / EN equivalent.
-4. Test: a state with tiny capital, high rent and `freed_cash_invested` on →
-   warning fires; default state → null.
-
-**Done when:** the warning appears in the UI for a constructed tight scenario
-(e2e or component test); full gate green.
-
-### 2b. Sensitivity tornado: include the feature switches (Done 2026-12: switch rows as on→off flips with baseDiff as the nominal side; muted grey bars + localized suffix in the chart)
-
-`sensitivityAnalysis()` skips `kind === 'switch'` params, so the biggest
-binary levers — `sell_at_horizon`, `freed_cash_invested`,
-`rent_increase_linked_to_inflation`, `vorabpauschale` — never appear in the
-tornado, although flipping them moves the terminal diff by six figures.
-
-**Steps:**
-1. For each currently-enabled switch (respecting `paramIsOn`), add two rows:
-   off and on (diff with the switch false vs true; skip the state that is
-   already nominal — i.e. report only the *flip* impact, labeled "off → on"
-   / "on → off" in the row label).
-2. `SensitivityRow` gains `kind: 'numeric' | 'switch'`; `SensitivityChart`
-   renders switch rows with a distinct muted bar color and a localized
-   "(ein/aus)" suffix so the two row types are tellable apart.
-3. Tests: a known switch (e.g. `sell_at_horizon` on a gain-heavy state)
-   produces a row whose impact equals |diff(on) − diff(off)|; numeric rows
-   unchanged.
-
-**Done when:** the tornado shows switch rows; the chart stays readable
-(height formula `rows.length * 34` already scales); full gate green.
-
----
-
-## Priority 3 — Small accuracy polish
-
-### 3a. Optional Kaution yield (Done 2026-12: registry entry (EN/DE, 🏦, mcable) + compounding deposit asset in simulate; yield-0 default byte-identical; legacy-decode test added)
-
-The Kaution sits in a bank account in most German contracts (often ~0.1–1 %).
-Model it as a toggleable param `kaution_yield_pct` (default 0, group rent,
-mcable) growing the kaution asset yearly; the yield lands in the renter's
-pocket at move-out (add to nwRent terminal if still renting — keep it simple:
-compound into `kautionValue`, spent from the kaution accounting, no tax).
-Follows the add-new-parameter skill: registry entry, engine handling, visibleWhen
-rent side, help text DE/EN, test.
-
-**Done when:** default scenario unchanged (yield 0); yield 2 % shifts
-`nwRent` terminal up by the compounded kaution interest; full gate green.
-
-### 3b. Help-text accuracy notes (no engine change) (Done 2026-12: makler help corrected to the 50/50 split (was buyer-only — outdated), sondertilgung help documents the December application and typical 5 % cap; both EN+DE)
-
-1. `makler_rate` help: mention the post-2020 50/50 buyer/seller split (buyer
-   typically pays ~1.785 % of the 3.57 %) so users don't double-count.
-2. `sondertilgung_pct` help: note that Sondertilgung is usually only allowed
-   annually and often excluded in the first years (related to 1d's finding
-   that the cap check assumes annual application in December — already
-   modeled; just document).
-3. Both texts in params.ts EN + params-de.ts DE, keeping the existing
-   KEEP-IN-SYNC comment discipline.
-
-**Done when:** texts updated in both languages; paramform tests still pass.
-
----
-
-## Explicit non-goals (unchanged)
-
-- No new chart types; no Plotly replacement (v2 5b decision stands).
-- No rental-property / landlord view; this stays a self-occupancy decision tool.
-- No adjustment of default parameter values in this pass (1a/1b shift results
-  slightly — that is the point — but defaults stay).
+- No new engine parameters and no change to default parameter values in this
+  pass (profiles rearrange on-state only).
+- No UI framework or chart-library change.
+- Profiles do not hide always-on params and do not touch the Essentials card
+  structure.
+- No rental-property / landlord view (standing decision).
 
 ## Archive (done — context only, do not re-open)
 
+- **Roadmap v5 (2026-12, fully completed):** engine audit follow-ups — 1a
+  Vorabpauschale raises the cost basis (tax bug), 1b Kaution top-ups out of the
+  cum-cost series, 1c Bereitstellungszinsen surfaced (key number + raw-table
+  column), 1d Disagio effective rate excludes Sondertilgung (IRR on a
+  Sondertilgung-free re-run), 2a renter-depleted warning, 2b switch rows in the
+  sensitivity tornado, 3a optional Kaution yield param, 3b help-text accuracy
+  notes. Plus the direct user request "amortization after the fixed period":
+  follow-up payment + implied tilgung stats, fixation-year chart marker,
+  amortization extended to full loan term.
 - **Roadmap v4 (2026-12, fully completed):** shrink the app — 1a–1e split
   App.tsx (app-strings, useScenarios, useMcRun, engine/warnings, AppModals),
   2a–2c split Results.tsx (results-strings, per-chart files under ui/charts/,
