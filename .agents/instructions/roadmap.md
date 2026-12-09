@@ -147,7 +147,7 @@ file-locally, exports unchanged:
 **Done when:** `runScenario()` is ≤ ~60 lines; all tests pass with zero
 expectation changes; full gate green.
 
-### 2b. Split presets out of `state-io.ts`
+### 2b. Split presets out of `state-io.ts` (Done 2026-12: Preset/PRESETS/presetName/presetDescription/applyPreset moved to engine/presets.ts; importers + tests updated, no re-export layer)
 
 1. Move `Preset`, `PRESETS`, `presetName()`, `presetDescription()`,
    `applyPreset()` into a new `src/engine/presets.ts`.

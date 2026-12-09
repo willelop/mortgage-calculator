@@ -2,7 +2,10 @@ import { useMemo, useState } from 'react';
 import { ParamState } from '../engine/params';
 import { ScenarioResult, runScenario } from '../engine/simulate';
 import {
-  applyPreset, PRESETS, localStorageSave, localStorageLoad, localStorageNames, localStorageDelete,
+  applyPreset, PRESETS,
+} from '../engine/presets';
+import {
+  localStorageSave, localStorageLoad, localStorageNames, localStorageDelete,
 } from '../engine/state-io';
 
 /** Prefix marking a locally saved scenario in the preset select. */

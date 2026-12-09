@@ -1,7 +1,7 @@
 import React from 'react';
 import { ActionIcon, Button } from '@mantine/core';
 import { ParamState } from '../engine/params';
-import { PRESETS, presetName, presetDescription } from '../engine/state-io';
+import { PRESETS, presetName, presetDescription } from '../engine/presets';
 import { OptionsMenu } from './OptionsMenu';
 
 interface Props {

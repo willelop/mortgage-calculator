@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   encodeState, decodeState, encodeStateAsync, decodeStateAsync,
-  applyPreset, PRESETS,
 } from '../state-io';
+import { applyPreset, PRESETS } from '../presets';
 import { defaultState, PARAM_DEFS, paramIsOn, num } from '../params';
 
 describe('state-io — share codes (roadmap 3b)', () => {
