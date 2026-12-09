@@ -1,6 +1,6 @@
 /**
- * i18n tests — DE/EN toggle: English stays the default (tests & legacy users),
- * switching to German localizes labels, tabs and toolbar; choice persists.
+ * i18n tests — DE/EN/ES cycle: English stays the default (tests & legacy users),
+ * the toolbar cycles de → en → es → de; choice persists.
  */
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import React from 'react';
@@ -51,7 +51,14 @@ describe('language toggle', () => {
     expect(screen.queryAllByText(/Kaufpreis/).length).toBe(0);
     expect(screen.getAllByText(/Property price/).length).toBeGreaterThan(0);
 
-    // switch to German
+    // en → es: first click of the cycle localizes to Spanish
+    fireEvent.click(screen.getByLabelText(/Cambiar a español/));
+    expect(document.documentElement.lang).toBe('es');
+    expect(localStorage.getItem('buyvsrent.lang')).toBe('es');
+    expect(screen.getAllByText('Precio de compra').length).toBeGreaterThan(0);
+    expect(screen.queryAllByText(/Property price/).length).toBe(0);
+
+    // es → de
     fireEvent.click(screen.getByLabelText(/Zu Deutsch wechseln/));
     expect(document.documentElement.lang).toBe('de');
     expect(localStorage.getItem('buyvsrent.lang')).toBe('de');

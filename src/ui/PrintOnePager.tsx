@@ -2,7 +2,9 @@ import React from 'react';
 import { ScenarioResult } from '../engine/simulate';
 import { SensitivityResult } from '../engine/sensitivity';
 import { fmtEur, fmtSignedEur, fmtPct } from '../format';
-import { useLang } from '../i18n';
+import { Lang, useLang } from '../i18n';
+
+const LOCALE: Record<Lang, string> = { de: 'de-DE', en: 'en-GB', es: 'es-ES' };
 
 interface Props {
   nominal: ScenarioResult;
@@ -53,6 +55,27 @@ const STR = {
     swing: 'Outcome swing',
     foot: 'Created with the buy-vs-rent calculator (open source). All values are model assumptions, not advice.',
   },
+  es: {
+    title: 'Hoja de decisión — ¿comprar o alquilar?',
+    asOf: 'Fecha',
+    nominalNote: 'escenario nominal, € actuales',
+    inflation: 'inflación',
+    metric: 'Indicador',
+    value: 'Valor',
+    nwBuy: 'Patrimonio neto — comprar (fin del horizonte)',
+    nwRent: 'Patrimonio neto — alquilar (fin del horizonte)',
+    diff: 'Diferencia (comprar − alquilar)',
+    breakEven: 'Año de equilibrio',
+    notWithin: 'fuera del horizonte',
+    monthly: 'Cuota mensual al banco',
+    totalInterest: 'Intereses totales de la hipoteca',
+    transactionCosts: 'Gastos de compraventa (pago único)',
+    restschuld: (year: number) => `Deuda pendiente tras el tipo fijo (año ${year})`,
+    levers: 'Las tres palancas más importantes',
+    parameter: 'Parámetro',
+    swing: 'Oscilación del resultado',
+    foot: 'Creado con la calculadora buy-vs-rent (código abierto). Todos los valores son supuestos del modelo, no asesoramiento.',
+  },
 } as const;
 
 /**
@@ -63,7 +86,6 @@ const STR = {
  */
 export function PrintOnePager({ nominal, sens, inflationPct }: Props): JSX.Element | null {
   const lang = useLang();
-  const de = lang === 'de';
   const t = STR[lang];
 
   const last = nominal.nwBuy.length - 1;
@@ -85,7 +107,7 @@ export function PrintOnePager({ nominal, sens, inflationPct }: Props): JSX.Eleme
       {/* styled paragraph, not an <h1>: the page already has one and this block is print-only */}
       <p className="pop-title">{t.title}</p>
       <p className="pop-date">
-        {t.asOf} {new Date().toLocaleDateString(de ? 'de-DE' : 'en-GB')}
+        {t.asOf} {new Date().toLocaleDateString(LOCALE[lang])}
         {' · '}
         {t.nominalNote}
         {' · '}

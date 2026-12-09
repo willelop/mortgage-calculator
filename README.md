@@ -28,8 +28,8 @@ builds, tests and deploys to Pages (enable *Settings → Pages → GitHub Action
 
 ## Features
 
-- **DE/EN language toggle**: 🇩🇪/🇬🇧 button in the toolbar; every label, help
-  tooltip, warning, chart axis, CSV header and preset name exists in both languages.
+- **DE/EN/ES language toggle**: 🇩🇪/🇬🇧/🇪🇸 button in the toolbar; every label, help
+  tooltip, warning, chart axis, CSV header and preset name exists in all three languages.
   Defaults to the browser language on first visit, persisted in localStorage.
 - **Parameter model** built around the German market (defaults for a 500 k€ house):
   Grunderwerbsteuer by Bundesland, Notar/Grundbuch/Makler costs, Wohngebäudeversicherung,
