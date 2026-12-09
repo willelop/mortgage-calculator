@@ -125,7 +125,7 @@ in the commit body; full gate green.
 
 ## Priority 2 — Structure (pure refactors, byte-identical results)
 
-### 2a. Split `runScenario()` into phase helpers
+### 2a. Split `runScenario()` into phase helpers (Done 2026-12: initCtx/runYearBlock/finishScenario over a shared SimCtx; runScenario is 4 lines; all 171 tests pass with zero expectation changes)
 
 `simulate.ts` is 583 lines with `runScenario()` alone ~400 lines (setup,
 year loop mixing buy/rent/common concerns, terminal & drivers). Split it

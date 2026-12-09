@@ -18,7 +18,7 @@ conflict the root file's always-apply rules win.
 | `params.ts` | Parameter registry (`PARAM_DEFS`, groups, kinds, defaults) + `ParamState` |
 | `state-io.ts` | Save/autosave/share-link encode & decode; merges saved state onto `defaultState()` |
 | `mortgage.ts` | German mortgage mechanics: payment profile, `totalInterest` (horizon total!), `ltvSurchargePct()` |
-| `simulate.ts` | Year-by-year simulation (`runScenario(state, shocks?)`) producing `ScenarioResult` |
+| `simulate.ts` | Year-by-year simulation (`runScenario(state, shocks?)`) producing `ScenarioResult` — structured as phases: `initCtx()` (setup) → `runYearBlock(ctx, y)` per year → `finishScenario(ctx)`; all share the mutable `SimCtx` |
 | `invest.ts` | Portfolio growth with Abgeltungsteuer, Teilfreistellung, Sparerpauschbetrag |
 | `monte-carlo.ts` | Correlated shocks + ensemble loop (also run inside `src/mc-worker.ts`) |
 | `sensitivity.ts` | One-at-a-time sensitivity around the nominal scenario |

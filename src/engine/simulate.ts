@@ -21,7 +21,7 @@
  */
 
 import { ParamState, num, switchOn } from './params';
-import { mortgageSchedule, yearlyAmortization, AmortYear, ltvSurchargePct, effectiveRatePct } from './mortgage';
+import { mortgageSchedule, yearlyAmortization, AmortYear, MortgageResult, ltvSurchargePct, effectiveRatePct } from './mortgage';
 import {
   Portfolio, TaxParams, newPortfolio, growMonth, deposit, withdrawGross,
   resetYearAllowance, payableTax, vorabpauschaleTax,
@@ -159,7 +159,92 @@ export function loanAmountFor(state: ParamState): number {
   return disagio > 0 ? base / (1 - disagio) : base;
 }
 
-export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioResult {
+/** Mutable per-simulation state shared by the phase helpers (roadmap v6 2a):
+ *  initCtx() builds it, runYearBlock() advances it one year per call, and
+ *  finishScenario() turns it into the ScenarioResult. Pure code move from the
+ *  former monolithic runScenario() — no behavior change. */
+interface SimCtx {
+  state: ParamState;
+  shocks?: YearlyShocks;
+  v: (k: string) => number;
+  sw: (k: string) => boolean;
+  H: number;
+  months: number;
+  inflation: number;
+  price: number;
+  transactionCosts: number;
+  equity: number;
+  loanAmount: number;
+  residualEquity: number;
+  ltv: number;
+  ltvSurcharge: number;
+  effFixedRatePct: number;
+  paymentMode: boolean;
+  tilgungPct: number;
+  termYears: number;
+  mortgage: MortgageResult;
+  restschuldAtFixation: number;
+  fixationYear: number;
+  followupPayment: number | null;
+  followupTilgungPct: number | null;
+  effectiveFixedRatePct: number;
+  taxP: TaxParams;
+  wealth: number;
+  wStocks: number;
+  wDp: number;
+  muStocks: number;
+  muBonds: number;
+  sigmaStocks: number;
+  sigmaBonds: number;
+  gApprec: number;
+  gRent: number;
+  sigmaProp: number;
+  sigmaInfl: number;
+  kaution0: number;
+  kautionYield: number;
+  buyPortfolio: Portfolio;
+  rentPortfolio: Portfolio;
+  freedCash: boolean;
+  yctx: { rentCostM: number; recurringM: number; rBlendM: number; rDpM: number; kaution: number };
+  years: number[];
+  nwBuy: number[];
+  nwRent: number[];
+  buyPortfolioSeries: number[];
+  rentPortfolioSeries: number[];
+  propertyValueSeries: number[];
+  loanSeries: number[];
+  kautionSeries: number[];
+  buyCumCost: number[];
+  rentCumCost: number[];
+  propValue: number;
+  cumBuy: number;
+  cumRent: number;
+  netFreed: number;
+  renterDepletedYear: number | null;
+  ownerRecurringTotal: number;
+  costIdx: number;
+  rentIdx: number;
+  hausgeldIdx: number;
+  prevYearStartVal: { buy: number; rent: number } | null;
+  kautionInterestAcc: number;
+}
+
+/** Deposit or withdraw from a portfolio so the investor's pocket changes by d. */
+function flow(p: Portfolio, d: number, taxP: TaxParams): void {
+  if (d >= 0) {
+    deposit(p, d);
+  } else {
+    const need = -d;
+    const gainShare = p.value > 0 ? Math.max(0, 1 - p.basis / p.value) : 0;
+    const tEff = gainShare * taxP.taxRate * (1 - taxP.teilfreistellung);
+    const gross = tEff < 1 ? need / (1 - tEff) : need;
+    withdrawGross(p, gross, taxP);
+  }
+}
+
+/** Phase 1 — all setup: purchase side, mortgage (incl. follow-up stats and the
+ *  Disagio effective rate), portfolios, growth parameters, year-0 series rows. */
+function initCtx(state: ParamState, shocks?: YearlyShocks): SimCtx {
   const v = (k: string) => num(state, k);
   const sw = (k: string) => switchOn(state, k);
 
@@ -312,19 +397,6 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
   // per-year scratch context shared with the month loop below
   const yctx = { rentCostM: 0, recurringM: 0, rBlendM: 0, rDpM: 0, kaution: kaution0 };
 
-  /** Deposit or withdraw from a portfolio so the investor's pocket changes by d. */
-  const flow = (p: Portfolio, d: number): void => {
-    if (d >= 0) {
-      deposit(p, d);
-    } else {
-      const need = -d;
-      const gainShare = p.value > 0 ? Math.max(0, 1 - p.basis / p.value) : 0;
-      const tEff = gainShare * taxP.taxRate * (1 - taxP.teilfreistellung);
-      const gross = tEff < 1 ? need / (1 - tEff) : need;
-      withdrawGross(p, gross, taxP);
-    }
-  };
-
   // --- Yearly series (row 0 = today, then labels 1..H) ----------------------
   const years: number[] = [0];
   const nwBuy: number[] = [price - loanAmount + (buyPortfolio.value - payableTax(buyPortfolio, taxP))];
@@ -352,145 +424,202 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
   // portfolio values at the start of the previous calendar year (for the Vorabpauschale)
   let prevYearStartVal: { buy: number; rent: number } | null = null;
 
-  // --- Monthly loop --------------------------------------------------------
-  for (let m = 0; m < months; m++) {
-    const y = Math.floor(m / 12);
+  return {
+    state, shocks, v, sw,
+    H, months, inflation,
+    price, transactionCosts, equity, loanAmount, residualEquity, ltv, ltvSurcharge,
+    effFixedRatePct, paymentMode, tilgungPct, termYears, mortgage,
+    restschuldAtFixation, fixationYear, followupPayment, followupTilgungPct, effectiveFixedRatePct,
+    taxP, wealth, wStocks, wDp,
+    muStocks, muBonds, sigmaStocks, sigmaBonds, gApprec, gRent, sigmaProp, sigmaInfl,
+    kaution0, kautionYield, buyPortfolio, rentPortfolio, freedCash, yctx,
+    years, nwBuy, nwRent, buyPortfolioSeries, rentPortfolioSeries,
+    propertyValueSeries, loanSeries, kautionSeries, buyCumCost, rentCumCost,
+    propValue, cumBuy, cumRent, netFreed, renterDepletedYear, ownerRecurringTotal,
+    costIdx, rentIdx, hausgeldIdx, prevYearStartVal, kautionInterestAcc,
+  };
+}
 
-    if (m % 12 === 0) {
-      // Vorabpauschale for the previous calendar year (assessed each January):
-      // only from the second year on — a fund sold within its first year pays
-      // no prepayment tax. Sparerpauschbetrag stays reserved for liquidation.
-      if (sw('vorabpauschale') && y >= 1 && prevYearStartVal !== null) {
-        vorabpauschaleTax(buyPortfolio, taxP, prevYearStartVal.buy);
-        vorabpauschaleTax(rentPortfolio, taxP, prevYearStartVal.rent);
+/** Phase 2 — advance the simulation by one year: Vorabpauschale & allowance
+ *  reset, yearly rates and index factors, recurring costs, Kaution top-up,
+ *  lump-sum maintenance event, 12 months of portfolio growth and freed-cash
+ *  flow, then the year-end series rows. */
+function runYearBlock(ctx: SimCtx, y: number): void {
+  const {
+    state, shocks, v, sw, taxP, mortgage, yctx, freedCash,
+    inflation, gApprec, gRent, sigmaProp, sigmaInfl,
+    muStocks, muBonds, sigmaStocks, sigmaBonds, wStocks, wDp,
+    buyPortfolio, rentPortfolio, months, price, kautionYield,
+    years, nwBuy, nwRent, buyPortfolioSeries, rentPortfolioSeries,
+    propertyValueSeries, loanSeries, kautionSeries, buyCumCost, rentCumCost,
+  } = ctx;
+  let {
+    propValue, cumBuy, cumRent, netFreed, renterDepletedYear, ownerRecurringTotal,
+    costIdx, rentIdx, hausgeldIdx, prevYearStartVal, kautionInterestAcc,
+  } = ctx;
+  const m = y * 12;
+
+  // Vorabpauschale for the previous calendar year (assessed each January):
+  // only from the second year on — a fund sold within its first year pays
+  // no prepayment tax. Sparerpauschbetrag stays reserved for liquidation.
+  if (sw('vorabpauschale') && y >= 1 && prevYearStartVal !== null) {
+    vorabpauschaleTax(buyPortfolio, taxP, prevYearStartVal.buy);
+    vorabpauschaleTax(rentPortfolio, taxP, prevYearStartVal.rent);
+  }
+  resetYearAllowance(buyPortfolio);
+  resetYearAllowance(rentPortfolio);
+
+  const zs = shocks ? shocks.stocks[y] : 0;
+  const zp = shocks ? shocks.property[y] : 0;
+  const zi = shocks ? shocks.inflation[y] : 0;
+  const zb = shocks ? (shocks.bonds?.[y] ?? 0) : 0;
+
+  const annualInfl = (1 + inflation) * shockFactor(sigmaInfl, zi) - 1;
+  const propGrow = (1 + gApprec) * shockFactor(sigmaProp, zp) - 1;
+  // Fixed mode: the configured rate applies exactly, every year — no hidden
+  // year-to-year rent randomness. Monte-Carlo uncertainty comes only from
+  // across-run draws of an enrolled rent_increase (one draw per run).
+  const annualRentGrow = sw('rent_increase_linked_to_inflation')
+    ? annualInfl
+    : gRent;
+
+  propValue *= 1 + propGrow;
+
+  // Yearly cumulative index factors: costs and rent are indexed by the
+  // *product* of each year's grown factor, so a one-year shock moves only
+  // that year's level forward (not `pow(current rate, years passed)`).
+  costIdx *= 1 + annualInfl;
+  rentIdx *= 1 + annualRentGrow;
+  // In the deterministic (no-shocks) run use raw expected values; in MC the
+  // lognormal factor makes E[wealth growth] ≈ nominal expectation.
+  const annualStockRet = (1 + muStocks) * shockFactor(sigmaStocks, zs) - 1;
+  const annualBondRet = (1 + muBonds) * shockFactor(sigmaBonds, zb) - 1;
+  const rStocksM = Math.pow(1 + annualStockRet, 1 / 12) - 1;
+  const rBondsM = Math.pow(1 + annualBondRet, 1 / 12) - 1;
+  const rBlendM = wStocks * rStocksM + (1 - wStocks) * rBondsM;
+  // invested down-payment remainder (buy branch) grows at its origin mix
+  const rDpM = wDp * rStocksM + (1 - wDp) * rBondsM;
+
+  const rentColdY = num(state, 'rent_cold') * rentIdx;
+  const nebenkostenY = num(state, 'nebenkosten_monthly') * costIdx;
+  const hgMode = Math.round(num(state, 'hausgeld_indexation'));
+  if (hgMode === 0) hausgeldIdx = costIdx;             // tracks inflation (incl. shocks)
+  else if (hgMode === 2) hausgeldIdx *= 1 + num(state, 'hausgeld_index_rate') / 100;
+  // Energy-class maintenance surcharge (roadmap 2e): A/B 0 → H +0.6 pp of price
+  const energySurchargePct =
+    sw('energy_upkeep') ? (ENERGY_SURCHARGE_PP[Math.round(v('energy_class'))] ?? 0) : 0;
+  const recurringMonthly =
+    (num(state, 'grundsteuer_annual') * costIdx +
+      num(state, 'building_insurance_annual') * costIdx +
+      num(state, 'hausgeld_annual') * (hgMode === 1 ? 1 : hausgeldIdx) +
+      (num(state, 'maintenance_rate') / 100) * price * costIdx +
+      (energySurchargePct / 100) * price * costIdx) / 12;
+  ownerRecurringTotal += recurringMonthly * 12;
+  const kaution = 3 * rentColdY;
+
+  // Kaution top-up: when rent grows, the deposit must be topped up to
+  // 3× the new cold rent — funded out of pocket, exactly like the buy
+  // branch funds its lump-sum maintenance (and refunded if it shrinks).
+  // The Kaution is a refundable ASSET (tracked in kautionValue and part of
+  // nwRent), so it is deliberately NOT part of the rentCumCost series
+  // (roadmap v5 1b): costs are money gone, deposits come back.
+  const kautionDelta = kaution - yctx.kaution;
+  if (kautionDelta !== 0) {
+    flow(rentPortfolio, -kautionDelta, taxP);
+  }
+
+  // lump-sum maintenance event (roof, heating…) — paid by the owner
+  const lumpYear = Math.round(num(state, 'maintenance_lump_year'));
+  const lumpAmount = num(state, 'maintenance_lump_amount');
+  const lumpNow = lumpAmount > 0 && y + 1 === lumpYear;
+  if (lumpNow) {
+    cumBuy += lumpAmount;
+    ownerRecurringTotal += lumpAmount;
+    flow(buyPortfolio, -lumpAmount, taxP);
+  }
+
+  // stash per-year values for the 12 months of this year (closure vars)
+  yctx.rentCostM = rentColdY + nebenkostenY;
+  yctx.recurringM = recurringMonthly;
+  yctx.rBlendM = rBlendM;
+  yctx.rDpM = rDpM;
+  yctx.kaution = kaution;
+
+  // year-start portfolio values — the Vorabpauschale base for this year,
+  // applied at the start of the *next* year's block
+  prevYearStartVal = { buy: buyPortfolio.value, rent: rentPortfolio.value };
+
+  // run 12 months
+  for (let mm = m; mm < m + 12 && mm < months; mm++) {
+    growMonth(buyPortfolio, yctx.rDpM);
+    growMonth(rentPortfolio, yctx.rBlendM);
+
+    const ownCostM = mortgage.payment[mm] + yctx.recurringM;
+    const rentCostM = yctx.rentCostM;
+    cumBuy += ownCostM;
+    cumRent += rentCostM;
+
+    const d = ownCostM - rentCostM;
+    netFreed += d;
+    if (freedCash) {
+      // renting more expensive than owning and nothing left to withdraw:
+      // the model would silently assume outside income — record the year
+      // so the UI can warn (roadmap v5 2a).
+      if (d < 0 && rentPortfolio.value <= 0.005 && renterDepletedYear === null) {
+        renterDepletedYear = y + 1;
       }
-      resetYearAllowance(buyPortfolio);
-      resetYearAllowance(rentPortfolio);
-
-      const zs = shocks ? shocks.stocks[y] : 0;
-      const zp = shocks ? shocks.property[y] : 0;
-      const zi = shocks ? shocks.inflation[y] : 0;
-      const zb = shocks ? (shocks.bonds?.[y] ?? 0) : 0;
-
-      const annualInfl = (1 + inflation) * shockFactor(sigmaInfl, zi) - 1;
-      const propGrow = (1 + gApprec) * shockFactor(sigmaProp, zp) - 1;
-      // Fixed mode: the configured rate applies exactly, every year — no hidden
-      // year-to-year rent randomness. Monte-Carlo uncertainty comes only from
-      // across-run draws of an enrolled rent_increase (one draw per run).
-      const annualRentGrow = sw('rent_increase_linked_to_inflation')
-        ? annualInfl
-        : gRent;
-
-      propValue *= 1 + propGrow;
-
-      // Yearly cumulative index factors: costs and rent are indexed by the
-      // *product* of each year's grown factor, so a one-year shock moves only
-      // that year's level forward (not `pow(current rate, years passed)`).
-      costIdx *= 1 + annualInfl;
-      rentIdx *= 1 + annualRentGrow;
-      // In the deterministic (no-shocks) run use raw expected values; in MC the
-      // lognormal factor makes E[wealth growth] ≈ nominal expectation.
-      const annualStockRet = (1 + muStocks) * shockFactor(sigmaStocks, zs) - 1;
-      const annualBondRet = (1 + muBonds) * shockFactor(sigmaBonds, zb) - 1;
-      const rStocksM = Math.pow(1 + annualStockRet, 1 / 12) - 1;
-      const rBondsM = Math.pow(1 + annualBondRet, 1 / 12) - 1;
-      const rBlendM = wStocks * rStocksM + (1 - wStocks) * rBondsM;
-      // invested down-payment remainder (buy branch) grows at its origin mix
-      const rDpM = wDp * rStocksM + (1 - wDp) * rBondsM;
-
-      const rentColdY = num(state, 'rent_cold') * rentIdx;
-      const nebenkostenY = num(state, 'nebenkosten_monthly') * costIdx;
-      const hgMode = Math.round(num(state, 'hausgeld_indexation'));
-      if (hgMode === 0) hausgeldIdx = costIdx;             // tracks inflation (incl. shocks)
-      else if (hgMode === 2) hausgeldIdx *= 1 + num(state, 'hausgeld_index_rate') / 100;
-      // Energy-class maintenance surcharge (roadmap 2e): A/B 0 → H +0.6 pp of price
-      const energySurchargePct =
-        sw('energy_upkeep') ? (ENERGY_SURCHARGE_PP[Math.round(v('energy_class'))] ?? 0) : 0;
-      const recurringMonthly =
-        (num(state, 'grundsteuer_annual') * costIdx +
-          num(state, 'building_insurance_annual') * costIdx +
-          num(state, 'hausgeld_annual') * (hgMode === 1 ? 1 : hausgeldIdx) +
-          (num(state, 'maintenance_rate') / 100) * price * costIdx +
-          (energySurchargePct / 100) * price * costIdx) / 12;
-      ownerRecurringTotal += recurringMonthly * 12;
-      const kaution = 3 * rentColdY;
-
-      // Kaution top-up: when rent grows, the deposit must be topped up to
-      // 3× the new cold rent — funded out of pocket, exactly like the buy
-      // branch funds its lump-sum maintenance (and refunded if it shrinks).
-      // The Kaution is a refundable ASSET (tracked in kautionValue and part of
-      // nwRent), so it is deliberately NOT part of the rentCumCost series
-      // (roadmap v5 1b): costs are money gone, deposits come back.
-      const kautionDelta = kaution - yctx.kaution;
-      if (kautionDelta !== 0) {
-        flow(rentPortfolio, -kautionDelta);
-      }
-
-      // lump-sum maintenance event (roof, heating…) — paid by the owner
-      const lumpYear = Math.round(num(state, 'maintenance_lump_year'));
-      const lumpAmount = num(state, 'maintenance_lump_amount');
-      const lumpNow = lumpAmount > 0 && y + 1 === lumpYear;
-      if (lumpNow) {
-        cumBuy += lumpAmount;
-        ownerRecurringTotal += lumpAmount;
-        flow(buyPortfolio, -lumpAmount);
-      }
-
-      // stash per-year values for the 12 months of this year (closure vars)
-      yctx.rentCostM = rentColdY + nebenkostenY;
-      yctx.recurringM = recurringMonthly;
-      yctx.rBlendM = rBlendM;
-      yctx.rDpM = rDpM;
-      yctx.kaution = kaution;
-
-      // year-start portfolio values — the Vorabpauschale base for this year,
-      // applied at the start of the *next* year's block
-      prevYearStartVal = { buy: buyPortfolio.value, rent: rentPortfolio.value };
-
-      // run 12 months
-      for (let mm = m; mm < m + 12 && mm < months; mm++) {
-        growMonth(buyPortfolio, yctx.rDpM);
-        growMonth(rentPortfolio, yctx.rBlendM);
-
-        const ownCostM = mortgage.payment[mm] + yctx.recurringM;
-        const rentCostM = yctx.rentCostM;
-        cumBuy += ownCostM;
-        cumRent += rentCostM;
-
-        const d = ownCostM - rentCostM;
-        netFreed += d;
-        if (freedCash) {
-          // renting more expensive than owning and nothing left to withdraw:
-          // the model would silently assume outside income — record the year
-          // so the UI can warn (roadmap v5 2a).
-          if (d < 0 && rentPortfolio.value <= 0.005 && renterDepletedYear === null) {
-            renterDepletedYear = y + 1;
-          }
-          flow(rentPortfolio, d);
-        }
-      }
-
-      // year-end row
-      const yEnd = y + 1;
-      const propAfterSaleReady = propValue;
-      const lqBuy = payableTax(buyPortfolio, taxP);
-      const lqRent = payableTax(rentPortfolio, taxP);
-      // the deposit asset: target (3× rent) plus accumulated, compounding interest
-      kautionInterestAcc = kautionInterestAcc * (1 + kautionYield) + yctx.kaution * kautionYield;
-      const kautionAsset = yctx.kaution + kautionInterestAcc;
-
-      years.push(yEnd);
-      nwBuy.push(propAfterSaleReady - mortgage.balance[m + 12] + (buyPortfolio.value - lqBuy));
-      nwRent.push(rentPortfolio.value - lqRent + kautionAsset);
-      buyPortfolioSeries.push(buyPortfolio.value - lqBuy);
-      rentPortfolioSeries.push(rentPortfolio.value - lqRent);
-      propertyValueSeries.push(propAfterSaleReady);
-      loanSeries.push(mortgage.balance[m + 12]);
-      kautionSeries.push(kautionAsset);
-      buyCumCost.push(cumBuy);
-      rentCumCost.push(cumRent);
+      flow(rentPortfolio, d, taxP);
     }
   }
+
+  // year-end row
+  const yEnd = y + 1;
+  const propAfterSaleReady = propValue;
+  const lqBuy = payableTax(buyPortfolio, taxP);
+  const lqRent = payableTax(rentPortfolio, taxP);
+  // the deposit asset: target (3× rent) plus accumulated, compounding interest
+  kautionInterestAcc = kautionInterestAcc * (1 + kautionYield) + yctx.kaution * kautionYield;
+  const kautionAsset = yctx.kaution + kautionInterestAcc;
+
+  years.push(yEnd);
+  nwBuy.push(propAfterSaleReady - mortgage.balance[m + 12] + (buyPortfolio.value - lqBuy));
+  nwRent.push(rentPortfolio.value - lqRent + kautionAsset);
+  buyPortfolioSeries.push(buyPortfolio.value - lqBuy);
+  rentPortfolioSeries.push(rentPortfolio.value - lqRent);
+  propertyValueSeries.push(propAfterSaleReady);
+  loanSeries.push(mortgage.balance[m + 12]);
+  kautionSeries.push(kautionAsset);
+  buyCumCost.push(cumBuy);
+  rentCumCost.push(cumRent);
+
+  // write the mutable scalars back to the shared context
+  ctx.propValue = propValue;
+  ctx.cumBuy = cumBuy;
+  ctx.cumRent = cumRent;
+  ctx.netFreed = netFreed;
+  ctx.renterDepletedYear = renterDepletedYear;
+  ctx.ownerRecurringTotal = ownerRecurringTotal;
+  ctx.costIdx = costIdx;
+  ctx.rentIdx = rentIdx;
+  ctx.hausgeldIdx = hausgeldIdx;
+  ctx.prevYearStartVal = prevYearStartVal;
+  ctx.kautionInterestAcc = kautionInterestAcc;
+}
+
+/** Phase 3 — terminal sale at the horizon, break-even scan and the
+ *  ScenarioResult assembly (incl. the drivers factor accounting). */
+function finishScenario(ctx: SimCtx): ScenarioResult {
+  const {
+    v, sw, taxP, mortgage, yctx, H, months, termYears, price, loanAmount,
+    transactionCosts, ltv, ltvSurcharge, restschuldAtFixation, fixationYear,
+    paymentMode, tilgungPct, effFixedRatePct, effectiveFixedRatePct,
+    followupPayment, followupTilgungPct, wealth, equity, residualEquity,
+    kaution0, kautionInterestAcc, propValue, cumBuy, cumRent, netFreed,
+    ownerRecurringTotal, renterDepletedYear,
+    years, nwBuy, nwRent, buyPortfolio, rentPortfolio,
+    buyPortfolioSeries, rentPortfolioSeries, propertyValueSeries, loanSeries,
+    kautionSeries, buyCumCost, rentCumCost,
+  } = ctx;
 
   // Terminal adjustment: sell the property at the horizon
   const last = nwBuy.length - 1;
@@ -573,6 +702,14 @@ export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioR
     },
   };
 }
+
+/** Full deterministic (or shocked) scenario: setup → H year blocks → finish. */
+export function runScenario(state: ParamState, shocks?: YearlyShocks): ScenarioResult {
+  const ctx = initCtx(state, shocks);
+  for (let y = 0; y < ctx.H; y++) runYearBlock(ctx, y);
+  return finishScenario(ctx);
+}
+
 
 /** Normal(0,1) shock → lognormal multiplier with E[factor] = 1 per year.
  *  With z = 0 (deterministic run) the factor is 1, so the nominal path uses
