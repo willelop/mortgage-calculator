@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   encodeState, decodeState, encodeStateAsync, decodeStateAsync,
+  applyPreset, PRESETS,
 } from '../state-io';
-import { defaultState } from '../params';
+import { defaultState, PARAM_DEFS, paramIsOn, num } from '../params';
 
 describe('state-io — share codes (roadmap 3b)', () => {
   it('plain codes round-trip values, switches and MC specs', () => {
@@ -83,5 +84,26 @@ describe('state-io — share codes (roadmap 3b)', () => {
     expect(back).toBeTruthy();
     expect(back!.values.rent_increase_linked_to_inflation).toBe(1); // still linked
     expect(back!.values.rent_increase).toBe(3.5); // value preserved for switching back
+  });
+});
+
+describe('state-io — preset on-state (roadmap v6 1b)', () => {
+  it('the condo preset enables the Hausgeld it promises', () => {
+    const s = applyPreset(defaultState(), PRESETS.find((p) => p.name.includes('condo'))!);
+    const hausgeld = PARAM_DEFS.find((d) => d.key === 'hausgeld_annual')!;
+    expect(paramIsOn(s, hausgeld)).toBe(true);
+    expect(num(s, 'hausgeld_annual')).toBe(2400);
+  });
+
+  it('no preset sets a value for a param that stays disabled', () => {
+    const deadKeys = ['hausgeld_annual', 'maintenance_lump_amount', 'kaution_yield_pct'];
+    for (const p of PRESETS) {
+      const s = applyPreset(defaultState(), p);
+      for (const key of deadKeys) {
+        if (p.values[key] === undefined) continue;
+        const d = PARAM_DEFS.find((x) => x.key === key)!;
+        expect(paramIsOn(s, d), `${p.name}: ${key}`).toBe(true);
+      }
+    }
   });
 });

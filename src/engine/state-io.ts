@@ -286,6 +286,8 @@ export const PRESETS: Preset[] = [
       capital_stocks: 25_000,
       capital_bonds: 10_000,
     },
+    // Hausgeld is default-off; the preset promises condo fees, so enable it (roadmap v6 1b)
+    on: { hausgeld_annual: true },
   },
   {
     name: 'Family house — 650 k€',

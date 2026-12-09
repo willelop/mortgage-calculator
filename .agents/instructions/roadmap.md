@@ -101,7 +101,7 @@ biases the comparison (the engine already warns about it).
 profiles visibly enables/disables whole sets of fields; `runScenario(defaultState())`
 is byte-identical to before (invariants tests pass untouched); full gate green.
 
-### 1b. Scenario presets gain on-state (and fix the condo preset)
+### 1b. Scenario presets gain on-state (and fix the condo preset) (Done 2026-12: condo preset enables hausgeld_annual via on:; audit test pins no preset leaves a set value dead)
 
 `applyPreset()` already merges `p.on`, but no preset sets it. There is one
 live inconsistency: **"Starter flat — 350 k€ condo"** sets
