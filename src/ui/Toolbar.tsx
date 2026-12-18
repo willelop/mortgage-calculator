@@ -2,7 +2,7 @@ import React from 'react';
 import { ActionIcon, Button } from '@mantine/core';
 import { ParamState } from '../engine/params';
 import { PRESETS, presetName, presetDescription } from '../engine/presets';
-import { Lang, nextLang } from '../i18n';
+import { Lang } from '../i18n';
 import { OptionsMenu } from './OptionsMenu';
 
 interface Props {
@@ -12,7 +12,7 @@ interface Props {
   preset: string;
   savedNames: string[];
   compareName: string | null;
-  onToggleLang: () => void;
+  onLangChange: (l: Lang) => void;
   onToggleTheme: () => void;
   onPreset: (name: string) => void;
   onShare: () => void;
@@ -23,15 +23,9 @@ interface Props {
   onCompare: (name: string) => void;
 }
 
-const LANG_FLAG: Record<Lang, string> = {
-  de: '🇩🇪',
-  en: '🇬🇧',
-  es: '🇪🇸',
-};
-
 const STR = {
   de: {
-    switchTo: { de: 'Zu Deutsch wechseln', en: 'Switch to English', es: 'Cambiar a español' },
+    lang: 'Sprache',
     themeTitle: (dark: boolean) => (dark ? 'Switch to light theme' : 'Switch to dark theme'),
     preset: 'Voreinstellung',
     presetAria: 'Voreinstellung wählen',
@@ -52,7 +46,7 @@ const STR = {
     compareChoose: '— Vergleichen —',
   },
   en: {
-    switchTo: { de: 'Zu Deutsch wechseln', en: 'Switch to English', es: 'Cambiar a español' },
+    lang: 'Language',
     themeTitle: (dark: boolean) => (dark ? 'Switch to light theme' : 'Switch to dark theme'),
     preset: 'Preset',
     presetAria: 'Choose preset',
@@ -73,7 +67,7 @@ const STR = {
     compareChoose: '— Compare —',
   },
   es: {
-    switchTo: { de: 'Zu Deutsch wechseln', en: 'Switch to English', es: 'Cambiar a español' },
+    lang: 'Idioma',
     themeTitle: (dark: boolean) => (dark ? 'Cambiar al tema claro' : 'Cambiar al tema oscuro'),
     preset: 'Preajuste',
     presetAria: 'Elegir preajuste',
@@ -130,22 +124,23 @@ function ToolbarSelect({
 /** Header toolbar: language, theme, presets, share/save/reset, options, print, compare (roadmap 5a). */
 export function Toolbar({
   lang, theme, state, preset, savedNames, compareName,
-  onToggleLang, onToggleTheme, onPreset, onShare, onSave, onClearSaved, onReset, onStateChange, onCompare,
+  onLangChange, onToggleTheme, onPreset, onShare, onSave, onClearSaved, onReset, onStateChange, onCompare,
 }: Props): JSX.Element {
   const t = STR[lang];
-  const next = nextLang(lang);
   return (
     <div className="toolbar">
-      <ActionIcon
-        variant="default"
-        size="lg"
-        radius="xl"
-        onClick={onToggleLang}
-        title={t.switchTo[next]}
-        aria-label={t.switchTo[next]}
+      <ToolbarSelect
+        icon="🌐"
+        label={t.lang}
+        value={lang}
+        aria={lang === 'de' ? 'Sprache wählen' : lang === 'es' ? 'Elegir idioma' : 'Choose language'}
+        title={t.lang}
+        onChange={(v) => onLangChange(v as Lang)}
       >
-        {LANG_FLAG[next]}
-      </ActionIcon>
+        <option value="en">English</option>
+        <option value="de">Deutsch</option>
+        <option value="es">Español</option>
+      </ToolbarSelect>
       <ActionIcon
         variant="default"
         size="lg"

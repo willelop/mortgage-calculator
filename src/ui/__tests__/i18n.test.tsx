@@ -1,7 +1,6 @@
-// @vitest-environment jsdom
 /**
- * i18n tests — DE/EN toggle: English stays the default (tests & legacy users),
- * switching to German localizes labels, tabs and toolbar; choice persists.
+ * i18n tests — language dropdown: English stays the default (tests & legacy users),
+ * the toolbar select switches between en/de/es; choice persists.
  */
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import React from 'react';
@@ -41,7 +40,7 @@ beforeAll(() => {
 });
 
 describe('language dropdown', () => {
-  it('defaults to English and localizes via the dropdown', () => {
+  it('defaults to English and localizes on click', () => {
     localStorage.removeItem('buyvsrent.lang');
     const { container } = render(
       <MantineProvider>
@@ -52,8 +51,15 @@ describe('language dropdown', () => {
     expect(screen.queryAllByText(/Kaufpreis/).length).toBe(0);
     expect(screen.getAllByText(/Property price/).length).toBeGreaterThan(0);
 
-    // switch to German
-    fireEvent.change(screen.getByLabelText('Choose language'), { target: { value: 'de' } });
+    // en → es via the dropdown
+    fireEvent.change(screen.getByLabelText('Choose language'), { target: { value: 'es' } });
+    expect(document.documentElement.lang).toBe('es');
+    expect(localStorage.getItem('buyvsrent.lang')).toBe('es');
+    expect(screen.getAllByText('Precio de compra').length).toBeGreaterThan(0);
+    expect(screen.queryAllByText(/Property price/).length).toBe(0);
+
+    // es → de
+    fireEvent.change(screen.getByLabelText(/Elegir idioma/), { target: { value: 'de' } });
     expect(document.documentElement.lang).toBe('de');
     expect(localStorage.getItem('buyvsrent.lang')).toBe('de');
     expect(screen.getAllByText('Kaufpreis').length).toBeGreaterThan(0);
@@ -76,8 +82,10 @@ describe('language dropdown', () => {
         <App />
       </MantineProvider>,
     );
-    fireEvent.click(screen.getByRole('tab', { name: /Kaufnebenkosten/ }));
+    fireEvent.click(screen.getByTestId('show-all-inputs')); // fresh sessions open the essentials card (roadmap 2b)
+    fireEvent.click(screen.getByRole('tab', { name: /Immobilie & Kosten/ })); // consolidated tab (roadmap 2c)
     expect(screen.getAllByText('Kaufpreis').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Kaufnebenkosten/).length).toBeGreaterThan(0);
     setLang('en');
   });
 
