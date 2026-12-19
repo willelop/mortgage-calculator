@@ -978,3 +978,31 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 28px; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto; }
 }
+
+/* --- guided wizard (roadmap v8) ------------------------------------------------------------------------- */
+
+.wizard-steps { margin-bottom: 16px; }
+
+/* min-height keeps the modal from jumping when step content height varies */
+.wizard-body { min-height: 220px; margin: 8px 0; }
+
+.wizard-actions {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.wizard-summary ul {
+  list-style: none;
+  padding-left: 0;
+  margin: 8px 0;
+  color: var(--muted);
+}
+.wizard-summary ul li {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+.wizard-summary ul li:last-child { border-bottom: none; }
+.wizard-summary ul strong { color: var(--text); }

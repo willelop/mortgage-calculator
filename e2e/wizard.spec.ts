@@ -1,0 +1,41 @@
+import { expect, test } from '@playwright/test';
+
+/**
+ * Wizard e2e (roadmap v8): auto-open on fresh visit, 5-step walkthrough,
+ * finish onto results; toolbar button when auto-open is suppressed.
+ * English is the default language. Runs in both desktop + mobile projects.
+ */
+
+test('wizard auto-opens on a fresh visit, walks 5 steps, and finishes onto results', async ({ page }) => {
+  // Fresh visit: clear localStorage, then reload so the app sees empty storage.
+  await page.goto('/');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+
+  // Auto-open on fresh visit → step 1 visible.
+  await expect(page.getByTestId('wizard-step-1')).toBeVisible();
+
+  // Walk steps 1→2→3→4→5 (review) via Next.
+  for (let i = 0; i < 4; i++) {
+    await page.getByTestId('wizard-next').click();
+  }
+
+  // Step 5 is the review step with the summary.
+  await expect(page.getByTestId('wizard-summary')).toBeVisible();
+
+  // Finish → modal closes, results column becomes visible.
+  await page.getByTestId('wizard-finish').click();
+  await expect(page.getByTestId('wizard-step-5')).toBeHidden();
+  await expect(page.locator('.col-results')).toBeVisible();
+});
+
+test('toolbar wizard button opens the wizard when auto-open is suppressed', async ({ page }) => {
+  await page.goto('/');
+  // Suppress auto-open via the seen flag, then reload.
+  await page.evaluate(() => localStorage.setItem('buyvsrent.wizardSeen', '1'));
+  await page.reload();
+
+  // Open via the toolbar button.
+  await page.getByTestId('open-wizard').click();
+  await expect(page.getByTestId('wizard-step-1')).toBeVisible();
+});
