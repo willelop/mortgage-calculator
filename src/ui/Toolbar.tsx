@@ -4,6 +4,7 @@ import { ParamState } from '../engine/params';
 import { PRESETS, presetName, presetDescription } from '../engine/presets';
 import { Lang } from '../i18n';
 import { OptionsMenu } from './OptionsMenu';
+import { WIZARD_STR } from './Wizard';
 
 interface Props {
   lang: Lang;
@@ -21,6 +22,7 @@ interface Props {
   onReset: () => void;
   onStateChange: (s: ParamState) => void;
   onCompare: (name: string) => void;
+  onOpenWizard: () => void;
 }
 
 const STR = {
@@ -91,13 +93,13 @@ const STR = {
 
 /** Icon + label toolbar button (the text hides on phones via .btn-text). */
 function ToolbarButton({
-  icon, label, title, onClick, className, variant = 'default', color,
+  icon, label, title, onClick, className, variant = 'default', color, testId,
 }: {
   icon: string; label: string; title: string; onClick: () => void;
-  className?: string; variant?: 'default' | 'light'; color?: string;
+  className?: string; variant?: 'default' | 'light'; color?: string; testId?: string;
 }): JSX.Element {
   return (
-    <Button variant={variant} color={color} className={className} onClick={onClick} title={title} aria-label={title}>
+    <Button variant={variant} color={color} className={className} onClick={onClick} title={title} aria-label={title} data-testid={testId}>
       {icon} <span className="btn-text">{label}</span>
     </Button>
   );
@@ -125,10 +127,13 @@ function ToolbarSelect({
 export function Toolbar({
   lang, theme, state, preset, savedNames, compareName,
   onLangChange, onToggleTheme, onPreset, onShare, onSave, onClearSaved, onReset, onStateChange, onCompare,
+  onOpenWizard,
 }: Props): JSX.Element {
   const t = STR[lang];
+  const wizardLabel = WIZARD_STR[lang].open;
   return (
     <div className="toolbar">
+      <ToolbarButton icon="🧭" label={wizardLabel} title={wizardLabel} onClick={onOpenWizard} testId="open-wizard" />
       <ToolbarSelect
         icon="🌐"
         label={t.lang}

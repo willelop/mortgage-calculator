@@ -11,6 +11,7 @@ import { sensitivityAnalysis, SensitivityResult } from './engine/sensitivity';
 import { useMcRun } from './ui/useMcRun';
 import { ParamForm } from './ui/ParamForm';
 import { EssentialsForm } from './ui/EssentialsForm';
+import { Wizard } from './ui/Wizard';
 import { PrintOnePager } from './ui/PrintOnePager';
 import { Results } from './ui/Results';
 import { Toolbar } from './ui/Toolbar';
@@ -193,7 +194,18 @@ export default function App(): JSX.Element {
     if (mountedOnce) return;
     setMountedOnce(true);
     if (restoredRef.current) showToast(t.restored);
+    // roadmap v8: auto-open the wizard once for a fresh first-time session
+    // (no share link, no autosave) unless the user has seen it before
+    const fresh = !fromLocation() && !loadAutosave();
+    if (fresh && lsGet('buyvsrent.wizardSeen') !== '1') setWizardOpen(true);
   }, [mountedOnce, showToast, lang]);
+
+  // roadmap v8: guided wizard state; "seen" flag retires the auto-open
+  const [wizardOpen, setWizardOpen] = useState(false);
+  const closeWizard = useCallback(() => {
+    setWizardOpen(false);
+    lsSet('buyvsrent.wizardSeen', '1');
+  }, []);
 
   // PWA service worker (roadmap 4d): production only, never under automation
   // (Playwright/webdriver) so e2e runs stay deterministic. Only notify when an
@@ -242,6 +254,14 @@ export default function App(): JSX.Element {
     markRan(); // retires the first-run hint (roadmap 2f)
     if (mcOn) runMc(); else runNominal();
   }, [mcOn, runMc, runNominal, markRan]);
+
+  // roadmap v8: finishing the wizard runs the scenario and lands on results
+  const finishWizard = useCallback(() => {
+    setWizardOpen(false);
+    lsSet('buyvsrent.wizardSeen', '1');
+    run(); // nominal run; markRan() inside retires the first-run hint
+    setMainTab('results');
+  }, [run]);
 
   const enrolledCount = useMemo(
     () => Object.values(state.mc).filter((m) => m.enabled).length,
@@ -326,6 +346,7 @@ export default function App(): JSX.Element {
           onReset={() => setConfirmAction('reset')}
           onStateChange={setState}
           onCompare={handleCompare}
+          onOpenWizard={() => setWizardOpen(true)}
         />
         {toast && <div className="toast" role="status" aria-live="polite">{toast}</div>}
       </header>
@@ -459,6 +480,14 @@ export default function App(): JSX.Element {
         message={errorMsg}
         onClose={() => setErrorMsg(null)}
         title={t.errorTitle}
+      />
+
+      <Wizard
+        opened={wizardOpen}
+        onClose={closeWizard}
+        state={state}
+        onChange={handleParamChange}
+        onFinish={finishWizard}
       />
     </div>
     </MantineProvider>
