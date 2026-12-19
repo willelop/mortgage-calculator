@@ -12,6 +12,13 @@ import { test, expect } from '@playwright/test';
 test.describe('mobile layout', () => {
   test.skip(({ viewport }) => !viewport || viewport.width >= 720, 'phone-only checks');
 
+  // wizard auto-open (roadmap v8) suppressed — e2e/wizard.spec.ts covers it
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      try { localStorage.setItem('buyvsrent.wizardSeen', '1'); } catch { /* ignore */ }
+    });
+  });
+
   test('parameter tabs are a single swipeable line', async ({ page }) => {
     await page.goto('/');
     // fresh sessions open the essentials card (roadmap 2b); open the full form

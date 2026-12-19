@@ -7,9 +7,9 @@ No engine changes; reuses `ValueBox` rows; strings in DE/EN/ES; theme-safe CSS.
 Model split: core (Wizard.tsx + App/Toolbar wiring + unit test) on the large
 model, e2e spec + wizard CSS on a nano sub-session in its own worktree.
 
-### 8a. Wizard core (Done 2026-12: src/ui/Wizard.tsx, App.tsx wiring, Toolbar 🧭 button, auto-open once for fresh sessions via buyvsrent.wizardSeen, wizard.test.tsx)
+### 8a. Wizard core (Done 2026-12: ec9c46c — src/ui/Wizard.tsx, App.tsx wiring, Toolbar 🧭 button, auto-open once for fresh sessions via buyvsrent.wizardSeen, wizard.test.tsx 2 tests)
 
-### 8b. Wizard e2e spec + CSS (Done 2026-12: e2e/wizard.spec.ts + .wizard-* classes by nano sub-session, merged)
+### 8b. Wizard e2e spec + CSS (Done 2026-12: d29d9b8 by nano sub-session f7a909f1 — e2e/wizard.spec.ts 4 tests green on desktop+mobile, .wizard-* CSS variables only; smoke/mobile specs got a wizardSeen suppressor because the auto-open modal otherwise intercepts their Run click)
 
 ---
 

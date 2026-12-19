@@ -4,7 +4,15 @@ import { expect, test } from '@playwright/test';
  * Smoke test (roadmap 3a): the app loads, computes, and stays console-clean.
  * English is the default language. No Plotly-heavy assertions (canvas
  * rendering is flaky in CI); we check that stat cards are filled in.
+ * The wizard auto-open (roadmap v8) is suppressed here — e2e/wizard.spec.ts
+ * covers it; these tests exercise the app underneath.
  */
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    try { localStorage.setItem('buyvsrent.wizardSeen', '1'); } catch { /* ignore */ }
+  });
+});
+
 test('app loads, runs, and produces results without console errors', async ({ page }) => {
   const consoleErrors: string[] = [];
   page.on('console', (msg) => {
