@@ -1,3 +1,18 @@
+# Roadmap v8 — Guided wizard
+
+Written 2026-12-19. Plan: `plans/wizard-implementation-plan.md`. A modal
+wizard walks first-time users through the 5 essential steps (property →
+financing → renting → investing → review & run) and lands on the results tab.
+No engine changes; reuses `ValueBox` rows; strings in DE/EN/ES; theme-safe CSS.
+Model split: core (Wizard.tsx + App/Toolbar wiring + unit test) on the large
+model, e2e spec + wizard CSS on a nano sub-session in its own worktree.
+
+### 8a. Wizard core (Done 2026-12: src/ui/Wizard.tsx, App.tsx wiring, Toolbar 🧭 button, auto-open once for fresh sessions via buyvsrent.wizardSeen, wizard.test.tsx)
+
+### 8b. Wizard e2e spec + CSS (Done 2026-12: e2e/wizard.spec.ts + .wizard-* classes by nano sub-session, merged)
+
+---
+
 # Roadmap v7 — Performance, test hardening & small-model workflow
 
 Written 2026-12-19 after a full status assessment (all gates green: `tsc`,
