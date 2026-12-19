@@ -628,7 +628,10 @@ function finishScenario(ctx: SimCtx): ScenarioResult {
   if (sw('sell_at_horizon') && H >= 1) {
     const saleValue = propValue;
     sellingCosts = (saleValue * v('selling_costs_rate')) / 100;
-    const gain = saleValue - price;
+    // §23 EStG gain base = sale price − (purchase price + acquisition costs).
+    // Transaction costs (Grunderwerbsteuer, Notar, Grundbuch, Makler, renovation)
+    // are part of the acquisition costs and reduce the taxable gain (audit 2026-12-19).
+    const gain = saleValue - price - transactionCosts;
     const exempt = H >= 10 || !sw('capital_gains_tax_before_10y') || gain <= 0;
     saleTax = exempt ? 0 : gain * taxP.taxRate;
     const proceeds = saleValue - sellingCosts - saleTax;

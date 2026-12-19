@@ -378,3 +378,37 @@ describe('rent growth mode — fixed rate vs inflation-linked', () => {
     expect(runScenario(linked).rentCumCost).not.toEqual(runScenario(fixedTooHigh).rentCumCost);
   });
 });
+
+describe('§23 EStG sale tax — gain base includes transaction costs (audit 2026-12-19)', () => {
+  const saleSetup = () => {
+    const s = defaultState();
+    s.values.horizon_years = 5; // sold before the 10-year exemption
+    s.values.capital_gains_tax_before_10y = 1;
+    s.values.property_price = 500_000;
+    s.values.property_appreciation = 4; // sale value = 500k × 1.04^5
+    s.values.selling_costs_rate = 0;
+    return s;
+  };
+
+  it('taxes sale price − price − transaction costs, not price only', () => {
+    const res = runScenario(saleSetup());
+    const saleValue = 500_000 * Math.pow(1.04, 5);
+    const correctBase = saleValue - 500_000 - res.transactionCosts;
+    const wrongBase = saleValue - 500_000;
+    expect(res.drivers.saleTax).toBeCloseTo(correctBase * 0.26375, 2);
+    expect(res.drivers.saleTax).not.toBeCloseTo(wrongBase * 0.26375, 0);
+    // the tax actually reduces the terminal net worth (sale proceeds)
+    const noTax = runScenario({ ...saleSetup(), values: { ...saleSetup().values, capital_gains_tax_before_10y: 0 } });
+    expect(res.nwBuy[res.nwBuy.length - 1]).toBeCloseTo(
+      noTax.nwBuy[noTax.nwBuy.length - 1] - res.drivers.saleTax, 4);
+  });
+
+  it('exempt after 10 years and when the toggle is off', () => {
+    const s10 = saleSetup();
+    s10.values.horizon_years = 10;
+    expect(runScenario(s10).drivers.saleTax).toBe(0);
+    const sOff = saleSetup();
+    sOff.values.capital_gains_tax_before_10y = 0;
+    expect(runScenario(sOff).drivers.saleTax).toBe(0);
+  });
+});
