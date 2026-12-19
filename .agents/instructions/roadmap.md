@@ -72,6 +72,25 @@ review.
 
 ---
 
+## Priority 5 — Calculation audit 2026-12-19 (Done 2026-12: mortgage/invest/simulate/MC re-derived against closed forms; all identities exact)
+
+Audit verdict: annuity schedule, follow-up re-anchoring, LTV bands, Disagio
+IRR, net-worth identities (with/without sale), Vorabpauschale, lognormal
+shocks, rent-growth fixed mode — all verified numerically correct.
+
+- **Fixed:** §23 sale-tax gain base now subtracts transaction costs
+  (`saleValue − price − transactionCosts`, commit a5e9d43; default 5-y sale
+  tax 28,571 € → 11,994 €). Regression tests in simulate.test.ts.
+- **Documented, not changed:** pre-10-y §23 gains are taxed at the flat
+  capital-gains rate (legally: personal income-tax rate) — disclosure added to
+  the `capital_gains_tax_before_10y` help in EN/DE/ES by a nano sub-session
+  (branch `vibe/capital-gains-tax-disclosure`, merged as 915112e).
+- Minor known edges (not reachable via UI defaults): withdrawal gross-up in
+  `flow()` ignores the remaining Sparerpauschbetrag (conservative);
+  `effectiveMonthlyPayment` shows the draw-phase payment when
+  `draw_months > 0`; linear tilgung shape does not re-anchor principal at the
+  fixed-period end.
+
 ## Backlog (not scheduled; pick when needed)
 
 - Wire `npx playwright test` into the local pre-commit gate alongside the unit gate.
