@@ -1,3 +1,90 @@
+# Roadmap v7 — Performance, test hardening & small-model workflow
+
+Written 2026-12-19 after a full status assessment (all gates green: `tsc`,
+174 unit tests, production build). Findings: the engine and UI are healthy;
+the biggest remaining win is **bundle weight** (the lazy Plotly chunk was
+4.7 MB min / 1.4 MB gzip), plus codifying how small models may work in this
+repo. The rent-growth-mode plan in `plans/` turned out to be **already
+implemented** (commit 08e23ef, pinned by scenario-level tests) — verified, not
+redone.
+
+Rules from v4–v6 still apply verbatim: invariants win over steps; full gate
+(`npx tsc --noEmit`, `npx vitest run`, `npm run build`) before every commit;
+one item per commit, mark `(Done YYYY-MM: …)` in the same commit; DE/EN/ES
+stay symmetric; pushes happen from the user's machine; `plan/` stays
+gitignored; never commit personal data.
+
+---
+
+## Priority 1 — Performance (bundle weight)
+
+### 1a. Swap the full Plotly dist for the cartesian bundle (Done 2026-12: chart chunk 4,674 → 1,385 kB min, gzip 1,407 → 470 kB; plotly.js-cartesian-dist-min@^2.35.3 replaces plotly.js-dist-min; import + module shim updated in Plot.tsx / plotly-shim.d.ts)
+
+The app only uses `scatter`, `bar`, `histogram` and `line` traces (audited via
+grep over `src/ui/charts/`) — all included in `plotly.js-cartesian-dist-min`
+(1.3 MB min vs 4.7 MB for `plotly.js-dist-min`). The chunk was already lazy
+(v2 5b), so this shrinks the lazy-loaded chart payload by ~70 %.
+
+**Steps (done):**
+
+1. `npm install plotly.js-cartesian-dist-min@^2.35.2 && npm uninstall plotly.js-dist-min`
+   (keep the major on the v2 line the project already uses).
+2. `src/ui/Plot.tsx` — dynamic import switched to
+   `import('plotly.js-cartesian-dist-min')`.
+3. `src/plotly-shim.d.ts` — module declaration renamed to match.
+4. Verify the build output chunk name/size and that the full gate stays green.
+
+**Done when:** build shows the ~1.4 MB `plotly-cartesian.min-*.js` chunk; all
+tests pass untouched; no other file references the old package.
+
+---
+
+## Priority 2 — Model correctness: rent growth mode (verified done, no change)
+
+`plans/rent-growth-mode-implementation-plan.md` is **already implemented**
+(commit 08e23ef): fixed-rate mode applies the configured rate exactly every
+year with no hidden per-year rent shock; MC draws an enrolled `rent_increase`
+once per run; linked mode follows the inflation path. Pinned by the
+"rent growth mode" describe-block in `simulate.test.ts`. Assessment confirmed
+this — do not re-open.
+
+---
+
+## Priority 3 — Test hardening (Done 2026-12: monte-carlo.test.ts 11 → 14 tests)
+
+- `drawValue` had no **triangular** coverage — added symmetric-mode and
+  skewed-mode inverse-CDF tests plus extreme-z bounds.
+- Added an MC-level pin that an enrolled `rent_increase` in fixed mode is
+  drawn **once per run** (varies across seeds); within-run constancy stays
+  pinned at scenario level in `simulate.test.ts`.
+
+---
+
+## Priority 4 — Small-model workflow (Done 2026-12: `.agents/instructions/small-models.md` + pointer in root AGENTS.md)
+
+New instruction file defining what nano/flash models may do alone (pure
+refactors, test-only changes, i18n strings, CSS cleanup, equivalent-API
+dependency swaps, docs), what they must never do (engine math, new/removed
+params, worker contract, CI/auth, history rewrites), and the mandatory
+full-gate checklist before every commit. Rationale: route mechanical volume to
+cheap models, reserve large models for the financial core and adversarial
+review.
+
+---
+
+## Backlog (not scheduled; pick when needed)
+
+- Wire `npx playwright test` into the local pre-commit gate alongside the unit gate.
+- Evaluate React 19 / Vite 6 upgrade (keep the Node 24 CI pin — do not downgrade).
+- Break-even annotation in the net-worth chart (carried over from v6 backlog).
+- JSON export/import of a full configuration (carried over from v6 backlog).
+
+## Archive
+
+- **Roadmap v6 (2026-12, fully completed):** feature profiles & code structure — see below.
+
+---
+
 # Roadmap v6 — Feature profiles & code structure
 
 Written 2026-12 after a code review that followed the fully completed v5

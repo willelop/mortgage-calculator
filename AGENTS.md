@@ -9,6 +9,7 @@ ones relevant to your task before writing code** in those areas:
 | `src/engine/**`, `src/mc-worker.ts` | `.agents/instructions/engine.md` |
 | `src/ui/**`, `src/App.tsx`, `src/theme.ts` | `.agents/instructions/ui.md` |
 | planning or roadmap work | `.agents/instructions/roadmap.md` |
+| mechanical tasks on a small model (nano/flash) | `.agents/instructions/small-models.md` |
 
 On conflict: this file wins over the `.agents/instructions/` files.
 
