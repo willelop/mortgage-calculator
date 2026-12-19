@@ -19,7 +19,9 @@ type PlotlyModule = {
   Plots: { resize(el: HTMLElement): void };
 };
 
-/** Thin wrapper around plotly.js-dist-min, dynamically imported to keep the bundle small.
+/** Thin wrapper around plotly.js-cartesian-dist-min (roadmap v7 1a: only scatter/bar/
+ *  histogram/line traces are used, so the 1.3 MB cartesian bundle replaces the 4.7 MB
+ *  full dist), dynamically imported to keep the initial bundle small.
  *  Layout is theme-aware: paper/plot backgrounds are transparent and font/grid colors
  *  come from the active CSS variables, so charts follow the light/dark toggle.
  *  Sizing is container-driven and deferred: a chart is only drawn when its container
@@ -79,7 +81,7 @@ export function Plot({ data, layout, height = 380, ariaLabel, ariaDescription }:
   // load the (cached) module once, then render
   useEffect(() => {
     let alive = true;
-    import('plotly.js-dist-min').then(({ default: Plotly }) => {
+    import('plotly.js-cartesian-dist-min').then(({ default: Plotly }) => {
       plotlyRef.current = Plotly;
       if (alive) render(Plotly);
     });
