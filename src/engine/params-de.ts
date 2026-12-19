@@ -279,7 +279,7 @@ const DE_LABELS: Record<string, { label?: string; help?: string }> = {
   },
   capital_gains_tax_before_10y: {
     label: '§-23-EStG-Steuer bei Verkauf vor 10 Jahren',
-    help: 'Selbstgenutzte Immobilie: Gewinne sind nach 10 Jahren steuerfrei. Aus = immer Steuerfreiheit annehmen.',
+    help: 'Selbstgenutzte Immobilie: Gewinne sind nach 10 Jahren steuerfrei. Aus = immer Steuerfreiheit annehmen. Gewinne vor 10 Jahren werden mit dem pauschalen Abgeltungssteuersatz besteuert (Vereinfachung: §23-Gewinne werden in Wirklichkeit mit dem persönlichen Einkommensteuersatz besteuert).',
   },
   // correlations (labels are symbolic; only help text is localized)
   corr_stocks_property: {

@@ -194,7 +194,7 @@ export const PARAM_DEFS: ParamDef[] = [
   { key: 'appreciation_linked_to_inflation', label: 'Property growth tracks inflation', group: 'appreciation', kind: 'switch', default: 0, help: 'When on, property growth equals the inflation parameter.' },
   { key: 'sell_at_horizon', label: 'Sell property at end of horizon', group: 'appreciation', kind: 'switch', default: 1, help: 'Converts the property into cash (minus costs & taxes) in the final net worth.' },
   { key: 'selling_costs_rate', label: 'Selling costs (Makler+Notar on resale)', group: 'appreciation', kind: 'pct', default: 4.5, min: 0, max: 10, step: 0.5, toggleable: false, mcable: true, help: '% of the resale price, deducted if you sell.' },
-  { key: 'capital_gains_tax_before_10y', label: 'Apply §23 EStG gains tax if sold before 10 y', group: 'appreciation', kind: 'switch', default: 1, help: 'Owner-occupied property: capital gains are tax-free after 10 years. Off = assume always exempt.' },
+  { key: 'capital_gains_tax_before_10y', label: 'Apply §23 EStG gains tax if sold before 10 y', group: 'appreciation', kind: 'switch', default: 1, help: 'Owner-occupied property: capital gains are tax-free after 10 years. Off = assume always exempt. The pre-10-year gain is taxed at the flat capital-gains rate (simplification: §23 gains are in reality taxed at the personal income-tax rate).' },
 
   // ---------- Correlations (MC only) ----------
   { key: 'corr_stocks_property', label: 'ρ(stocks, property)', group: 'correlations', kind: 'ratio', default: 0.3, min: -1, max: 1, step: 0.1, toggleable: false, help: 'Correlation of stock returns and property growth shocks.' },
