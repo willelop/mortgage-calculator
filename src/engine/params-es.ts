@@ -275,7 +275,7 @@ const ES_LABELS: Record<string, { label?: string; help?: string }> = {
   },
   capital_gains_tax_before_10y: {
     label: 'Impuesto §23 EStG al vender antes de 10 años',
-    help: 'Vivienda habitual: las ganancias quedan exentas tras 10 años. Desactivado = asumir siempre exención.',
+    help: 'Vivienda habitual: las ganancias quedan exentas tras 10 años. Desactivado = asumir siempre exención. Las ganancias antes de 10 años se gravan con el tipo fijo de ganancias de capital (simplificación: las ganancias §23 se gravan en realidad con el tipo del impuesto sobre la renta personal).',
   },
   // correlations (labels are symbolic; only help text is localized)
   corr_stocks_property: {
