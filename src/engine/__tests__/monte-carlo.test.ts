@@ -38,6 +38,24 @@ describe('drawValue', () => {
     expect(drawValue(l, 100, 2)).toBeGreaterThan(100);
     expect(drawValue(l, 100, -2)).toBeLessThan(100);
   });
+
+  it('triangular at z=0 returns the mode (symmetric case)', () => {
+    const t = { ...spec, dist: 'triangular' as const }; // mode clamped to nominal 100
+    expect(drawValue(t, 100, 0)).toBeCloseTo(100, 6);
+  });
+
+  it('triangular with skewed mode follows the inverse CDF exactly', () => {
+    // lo=0, hi=100, mode=25 → fc=0.25; at z=0, u=Φ(0)=0.5 > fc, so the right
+    // branch applies: 100 − √(0.5·0.75)·100 ≈ 38.76
+    const sk = { enabled: true, dist: 'triangular' as const, min: 0, max: 100 };
+    expect(drawValue(sk, 25, 0)).toBeCloseTo(100 - Math.sqrt(0.5 * 0.75) * 100, 6);
+  });
+
+  it('triangular honours the bounds for extreme z', () => {
+    const t = { enabled: true, dist: 'triangular' as const, min: 0, max: 100 };
+    expect(drawValue(t, 30, 10)).toBeLessThanOrEqual(100);
+    expect(drawValue(t, 30, -10)).toBeGreaterThanOrEqual(0);
+  });
 });
 
 describe('normCdf', () => {
@@ -92,5 +110,21 @@ describe('runMonteCarlo', () => {
       expect(a()).toBe(b());
     }
     expect(Math.abs(gaussian(mulberry32(5)))).toBeLessThan(10);
+  });
+
+  it('fixed rent mode: an enrolled rent_increase is drawn once per run — it varies across seeds', () => {
+    // enroll ONLY rent_increase, keep fixed-rate mode (linked = 0)
+    const s = defaultState();
+    s.values.horizon_years = 8;
+    for (const k of Object.keys(s.mc)) s.mc[k] = { ...s.mc[k], enabled: false };
+    s.mc['rent_increase'] = { enabled: true, dist: 'normal', min: 0, max: 6 };
+    expect(s.values['rent_increase_linked_to_inflation']).toBe(0);
+    const a = runMonteCarlo(s, { runs: 60, seed: 11 });
+    const b = runMonteCarlo(s, { runs: 60, seed: 12 });
+    // the across-run draw of rent_increase flows into the results
+    expect(a.terminalDiff).not.toEqual(b.terminalDiff);
+    // within-run constancy (no per-year rent randomness) is pinned at scenario
+    // level in simulate.test.ts ("fixed mode … no hidden inflation-shock rent
+    // randomness"), which is where the shocks enter.
   });
 });
