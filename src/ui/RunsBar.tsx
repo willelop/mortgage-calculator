@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Button, NumberInput, Switch } from '@mantine/core';
+import { Button, NumberInput } from '@mantine/core';
 
 interface Props {
   lang: 'de' | 'en' | 'es';
@@ -8,10 +8,7 @@ interface Props {
   seed: number;
   mcProgress: number | null;
   enrolledCount: number;
-  /** ± Randomness toggle (roadmap 2e): off → Run is deterministic-only */
-  mcOn: boolean;
-  onMcToggle: (v: boolean) => void;
-  /** the single run action — App decides nominal vs MC from mcOn */
+  /** roadmap v9: ▶ Run is now the explicit Monte-Carlo action (nominal is live) */
   onRun: () => void;
   onCancelMc: () => void;
   onMcRunsChange: (v: number) => void;
@@ -26,9 +23,7 @@ const STR = {
     seedAriaMobile: 'Zufalls-Seed (mobil)',
     enrolled: 'enrolliert',
     running: 'Läuft…',
-    run: 'Starten',
-    mcToggle: '± Unsicherheit (MC)',
-    mcToggleAria: 'Monte-Carlo-Unsicherheit beim Starten einbeziehen',
+    run: '▶ Monte Carlo starten',
     mcDisabled: 'Erst mindestens einen Parameter mit 🎲 MC enrollieren (im Formular).',
     advanced: 'Erweitert',
     mcSettingsAria: 'Erweiterte Monte-Carlo-Einstellungen (Läufe & Seed)',
@@ -43,9 +38,7 @@ const STR = {
     seedAriaMobile: 'Random seed (mobile)',
     enrolled: 'enrolled',
     running: 'Running…',
-    run: 'Run',
-    mcToggle: '± Randomness (MC)',
-    mcToggleAria: 'Include Monte-Carlo randomness when running',
+    run: '▶ Run Monte Carlo',
     mcDisabled: 'Enroll at least one parameter with 🎲 MC first (in the form).',
     advanced: 'Advanced',
     mcSettingsAria: 'Advanced Monte Carlo settings (runs & seed)',
@@ -60,9 +53,7 @@ const STR = {
     seedAriaMobile: 'Semilla aleatoria (móvil)',
     enrolled: 'enrolados',
     running: 'Ejecutando…',
-    run: 'Ejecutar',
-    mcToggle: '± Aleatoriedad (MC)',
-    mcToggleAria: 'Incluir la aleatoriedad de Monte Carlo al ejecutar',
+    run: '▶ Ejecutar Monte Carlo',
     mcDisabled: 'Enrola primero al menos un parámetro con 🎲 MC (en el formulario).',
     advanced: 'Avanzado',
     mcSettingsAria: 'Ajustes avanzados de Monte Carlo (ejecuciones y semilla)',
@@ -72,12 +63,12 @@ const STR = {
   },
 } as const;
 
-/** Docked bottom bar on phones / sticky top action bar on desktop (roadmap 5a).
- *  One run flow (roadmap 2e): ▶ Run plus a ± Randomness (MC) toggle; runs &
- *  seed live in the Advanced drawer. */
+/** Monte-Carlo run bar (roadmap v9 live single-flow): ▶ Run is now the explicit
+ *  MC action — the nominal scenario recomputes live on every edit. Runs & seed
+ *  live in the Advanced drawer. Docked bottom bar on phones. */
 export function RunsBar({
-  lang, running, mcRuns, seed, mcProgress, enrolledCount, mcOn,
-  onMcToggle, onRun, onCancelMc, onMcRunsChange, onSeedChange,
+  lang, running, mcRuns, seed, mcProgress, enrolledCount,
+  onRun, onCancelMc, onMcRunsChange, onSeedChange,
 }: Props): JSX.Element {
   const t = STR[lang];
   const [showMcOpts, setShowMcOpts] = useState(false);
@@ -121,28 +112,17 @@ export function RunsBar({
       )}
       <div className="run-actions-row">
         <div className="run-group">
-          <Button variant="filled" color="brand" onClick={onRun} disabled={running !== null}>
+          <Button
+            variant="filled"
+            color="brand"
+            onClick={onRun}
+            disabled={running !== null || mcUnavailable}
+            title={mcUnavailable ? t.mcDisabled : undefined}
+          >
             {running === 'mc'
               ? t.simulating(mcProgress !== null ? Math.round(mcProgress * 100) + ' %' : '')
-              : running === 'nominal'
-                ? t.running
-                : (
-                  <>
-                    <span>▶ {t.run}</span>
-                    {mcOn && <span className="mobile-run-tag">🎲</span>}
-                  </>
-                )}
+              : t.run}
           </Button>
-          <Switch
-            size="sm"
-            className="mc-run-switch"
-            checked={mcOn}
-            onChange={(e) => onMcToggle(e.currentTarget.checked)}
-            disabled={running !== null}
-            aria-label={t.mcToggleAria}
-            title={mcUnavailable ? t.mcDisabled : undefined}
-            label={t.mcToggle}
-          />
           <Button
             variant="default"
             className="mc-opts-toggle"

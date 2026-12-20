@@ -1,5 +1,7 @@
 /**
- * Unit tests for the one-run-flow RunsBar (roadmap 2e).
+ * Unit tests for the MC-only RunsBar (roadmap v9 live single-flow).
+ * ▶ Run is now the explicit Monte-Carlo action — the nominal scenario
+ *  recomputes live on every edit, so there is no ± Randomness toggle.
  */
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import React from 'react';
@@ -31,8 +33,6 @@ function Harness(overrides: Partial<Parameters<typeof RunsBar>[0]> = {}) {
     seed: 42,
     mcProgress: null,
     enrolledCount: 2,
-    mcOn: false,
-    onMcToggle: () => {},
     onRun: () => {},
     onCancelMc: () => {},
     onMcRunsChange: () => {},
@@ -40,38 +40,35 @@ function Harness(overrides: Partial<Parameters<typeof RunsBar>[0]> = {}) {
     ...overrides,
   };
   let onRunCallsSeen = 0;
-  let mcToggle: boolean | null = null;
   const record = {
     getOnRunCalls: () => onRunCallsSeen,
-    getMcToggle: () => mcToggle,
     onRun: () => { onRunCallsSeen++; },
   };
   render(
     <MantineProvider>
-      <RunsBar {...props} onRun={record.onRun} onMcToggle={(v) => { mcToggle = v; }} />
+      <RunsBar {...props} onRun={record.onRun} />
     </MantineProvider>,
   );
   return record;
 }
 
-describe('RunsBar one-run flow (roadmap 2e)', () => {
-  it('shows exactly the two controls: ▶ Run and the ± Randomness switch', () => {
+describe('RunsBar MC-only flow (roadmap v9)', () => {
+  it('shows the ▶ Run Monte Carlo button and the Advanced toggle', () => {
     Harness();
-    expect(screen.getByRole('button', { name: /Run/ })).toBeTruthy();
-    expect(screen.getByRole('switch')).toBeTruthy(); // the MC switch input
-    expect(screen.getByText(/± Randomness \(MC\)/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Run Monte Carlo/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Advanced/ })).toBeTruthy();
   });
 
-  it('clicking Run calls onRun once (App decides nominal vs MC from the toggle)', () => {
+  it('clicking Run calls onRun once', () => {
     const h = Harness();
-    fireEvent.click(screen.getByRole('button', { name: /Run/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Run Monte Carlo/ }));
     expect(h.getOnRunCalls()).toBe(1);
   });
 
-  it('toggling ± Randomness reports the new value', () => {
-    const h = Harness();
-    fireEvent.click(screen.getByRole('switch'));
-    expect(h.getMcToggle()).toBe(true);
+  it('disables Run when no parameters are enrolled for MC', () => {
+    Harness({ enrolledCount: 0 });
+    const btn = screen.getByRole('button', { name: /Run Monte Carlo/ }) as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
   });
 
   it('shows inline progress while the MC is running and offers cancel', () => {

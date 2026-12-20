@@ -1,8 +1,8 @@
-# UI navigation proposal — "live single-flow" (NOT yet implemented)
+# UI navigation proposal — "live single-flow" (IMPLEMENTED in roadmap v9)
 
-Status: proposal for review, 2026-12-19. Interactive sketch was served at
-`http://localhost:4173/wireframe.html` during the session (copy lived in the
-gitignored `dist/`). Do not implement before the user approves.
+Status: approved and implemented 2026-12 (roadmap v9, branch
+`vibe/ui-live-single-flow-*`). Interactive sketch was served at
+`http://localhost:4173/wireframe.html` during the original session.
 
 ## Diagnosis of the current UI
 

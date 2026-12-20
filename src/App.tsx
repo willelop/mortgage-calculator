@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MantineProvider, Button, SegmentedControl } from '@mantine/core';
+import { MantineProvider, Button } from '@mantine/core';
 import { SaveModal, ShareModal, ConfirmModal, ErrorModal } from './ui/AppModals';
 import { mantineTheme } from './ui/mantine-theme';
 import { STR } from './ui/app-strings';
@@ -68,12 +68,7 @@ export default function App(): JSX.Element {
   }, [refresh]);
   const [mcRuns, setMcRuns] = useState(1000);
   const [seed, setSeed] = useState(42);
-  // one run flow (roadmap 2e): ± Randomness toggle decides whether ▶ Run also
-  // executes the Monte Carlo (deterministic always runs as its base case)
-  const [mcOn, setMcOn] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  // main toggle: inputs or results. Both columns stay mounted; inactive is hidden.
-  const [mainTab, setMainTab] = useState<'inputs' | 'results'>('inputs');
   // roadmap 2b: essentials card vs full tabbed form. Fresh session (no share
   // link, no autosave) starts with the card; returning users keep their choice.
   const [formView, setFormView] = useState<'essentials' | 'full'>(() => {
@@ -104,12 +99,21 @@ export default function App(): JSX.Element {
   }, []);
 
   // param edits flow through here so changed value keys get marked touched
+  // roadmap v9 (live single-flow): debounced live recompute — the nominal
+  // scenario + sensitivity re-run ~300 ms after the last edit. MC results
+  // are stale after any param change, so they are cleared.
+  const refreshTimerRef = useRef<number | undefined>(undefined);
   const handleParamChange = useCallback((next: ParamState) => {
     const prev = stateRef.current;
     const changed = Object.keys(next.values).filter((k) => prev.values[k] !== next.values[k]);
     if (changed.length > 0) markTouched(changed);
     setState(next);
-  }, [markTouched]);
+    window.clearTimeout(refreshTimerRef.current);
+    refreshTimerRef.current = window.setTimeout(() => {
+      refresh(next);
+      setMc(null);
+    }, 300);
+  }, [markTouched, refresh]);
 
   const clearTouched = useCallback(() => {
     touchedRef.current = new Set();
@@ -133,7 +137,10 @@ export default function App(): JSX.Element {
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2500);
   }, []);
 
-  useEffect(() => () => window.clearTimeout(toastTimerRef.current), []);
+  useEffect(() => () => {
+    window.clearTimeout(toastTimerRef.current);
+    window.clearTimeout(refreshTimerRef.current);
+  }, []);
 
   // Mobile-friendly modals replacing window.prompt / window.alert
   const [saveModalOpen, setSaveModalOpen] = useState(false);
@@ -147,13 +154,18 @@ export default function App(): JSX.Element {
     getState: () => stateRef.current,
     refresh,
     setMc,
-    onDone: () => setMainTab('results'),
+    onDone: () => {
+      // roadmap v9: no more tab switch — scroll the MC section into view
+      try {
+        document.getElementById('section-mc')?.scrollIntoView({ behavior: 'smooth' });
+      } catch { /* jsdom lacks scrollIntoView */ }
+    },
     onError: setErrorMsg,
     errorPrefix: t.mcFailed,
     runs: mcRuns,
     seed,
   });
-  const { running, mcProgress, runNominal, runMc, cancelMc } = mcRun;
+  const { running, mcProgress, runMc, cancelMc } = mcRun;
 
   // saved scenarios, presets and compare selection (roadmap v4 1b)
   const scenarios = useScenarios({
@@ -248,20 +260,23 @@ export default function App(): JSX.Element {
   // renter's savings ran dry (roadmap v5 2a): derived from the last nominal run
   const renterDepleted = useMemo(() => (nominal ? renterDepletedWarning(nominal) : null), [nominal]);
 
-  // the single ▶ Run action (roadmap 2e): deterministic always, MC on top when
-  // the ± Randomness toggle is on (both paths recompute nominal + sensitivity)
+  // roadmap v9 (live single-flow): the nominal scenario recomputes live on
+  // every edit, so ▶ Run is now the explicit Monte-Carlo action only.
   const run = useCallback(() => {
     markRan(); // retires the first-run hint (roadmap 2f)
-    if (mcOn) runMc(); else runNominal();
-  }, [mcOn, runMc, runNominal, markRan]);
+    runMc();
+  }, [runMc, markRan]);
 
-  // roadmap v8: finishing the wizard runs the scenario and lands on results
+  // roadmap v8: finishing the wizard closes it and scrolls to the results.
+  // The nominal scenario is already live (roadmap v9) — no explicit run needed.
   const finishWizard = useCallback(() => {
     setWizardOpen(false);
     lsSet('buyvsrent.wizardSeen', '1');
-    run(); // nominal run; markRan() inside retires the first-run hint
-    setMainTab('results');
-  }, [run]);
+    markRan();
+    try {
+      document.getElementById('section-results')?.scrollIntoView({ behavior: 'smooth' });
+    } catch { /* jsdom lacks scrollIntoView */ }
+  }, [markRan]);
 
   const enrolledCount = useMemo(
     () => Object.values(state.mc).filter((m) => m.enabled).length,
@@ -312,7 +327,9 @@ export default function App(): JSX.Element {
       return;
     }
     setCompareName(name);
-    setMainTab('results');
+    try {
+      document.getElementById('section-results')?.scrollIntoView({ behavior: 'smooth' });
+    } catch { /* jsdom lacks scrollIntoView */ }
   };
 
   // chart re-fitting after tab switches is handled by the ResizeObserver in Plot.tsx
@@ -359,38 +376,16 @@ export default function App(): JSX.Element {
         renterDepleted={renterDepleted}
       />
 
-      <RunsBar
-        lang={lang}
-        running={running}
-        mcRuns={mcRuns}
-        seed={seed}
-        mcProgress={mcProgress}
-        enrolledCount={enrolledCount}
-        mcOn={mcOn}
-        onMcToggle={setMcOn}
-        onRun={run}
-        onCancelMc={cancelMc}
-        onMcRunsChange={setMcRuns}
-        onSeedChange={setSeed}
-      />
+      <nav className="section-nav" aria-label={t.sectionNavAria}>
+        <a href="#section-inputs" className="section-nav-link">{t.navInputs}</a>
+        <a href="#section-results" className="section-nav-link">{t.navResults}</a>
+        <a href="#section-mc" className="section-nav-link">{t.navMc}</a>
+      </nav>
 
-      <div className="main-tabs">
-        <SegmentedControl
-          aria-label={t.mainAreaAria}
-          fullWidth
-          size="md"
-          value={mainTab}
-          onChange={(v) => setMainTab(v as 'inputs' | 'results')}
-          data={[
-            { value: 'inputs', label: t.inputsTab },
-            { value: 'results', label: t.resultsTab },
-          ]}
-        />
-      </div>
-
-      <main className={`grid ${mainTab === 'inputs' ? 'inputs-only' : 'results-only'}${compareName && compareResult ? ' compare-mode' : ''}`}>
+      <main className="single-column">
         {nominal && <PrintOnePager nominal={nominal} sens={sens} inflationPct={num(state, 'inflation')} />}
-        <div className="col-params" hidden={mainTab !== 'inputs'}>
+
+        <section id="section-inputs" className="app-section">
           <EssentialsForm
             state={state}
             onChange={handleParamChange}
@@ -410,8 +405,24 @@ export default function App(): JSX.Element {
             </Button>
             <ParamForm state={state} onChange={handleParamChange} />
           </div>
-        </div>
-        <div className="col-results" hidden={mainTab !== 'results'}>
+        </section>
+
+        <section id="section-mc" className="app-section">
+          <RunsBar
+            lang={lang}
+            running={running}
+            mcRuns={mcRuns}
+            seed={seed}
+            mcProgress={mcProgress}
+            enrolledCount={enrolledCount}
+            onRun={run}
+            onCancelMc={cancelMc}
+            onMcRunsChange={setMcRuns}
+            onSeedChange={setSeed}
+          />
+        </section>
+
+        <section id="section-results" className="app-section">
           <Results nominal={nominal} mc={mc} sens={sens} inflationPct={num(state, 'inflation')} />
           <section className="card assumptions">
             <h2>{t.assumptionsTitle}</h2>
@@ -419,9 +430,10 @@ export default function App(): JSX.Element {
               {t.assumptions}
             </ul>
           </section>
-        </div>
+        </section>
+
         {compareName && compareResult && (
-          <div className="col-results col-compare">
+          <section className="app-section col-compare">
             <div className="compare-head">
               <strong>⚖ {t.comparedWith}: {compareName}</strong>
               <Button variant="default" size="xs" onClick={() => setCompareName(null)}>
@@ -429,7 +441,7 @@ export default function App(): JSX.Element {
               </Button>
             </div>
             <Results nominal={compareResult} mc={null} sens={null} inflationPct={num(state, 'inflation')} />
-          </div>
+          </section>
         )}
       </main>
 

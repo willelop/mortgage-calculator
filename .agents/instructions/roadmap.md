@@ -1,3 +1,16 @@
+# Roadmap v9 — Live single-flow UI (navigation proposal A)
+
+Written 2026-12. Plan: `plans/ui-navigation-proposal.md` (Proposal A, approved).
+Drops the Inputs/Results tab switch for one scrollable column with a sticky
+section nav; the nominal scenario + sensitivity recompute live (debounced
+~300 ms) on every edit; ▶ Run becomes the explicit Monte-Carlo action; the
+toolbar shrinks from 11 controls to 5 (🧭 Wizard, language, theme, ⚙️ Options,
+⋯ Menu) with presets/share/save/compare/reset/print moved into the ⋯ AppMenu.
+
+### 9a. Core restructure (Done 2026-12: App.tsx single-column + section nav + debounced live recompute, Toolbar slimmed, new AppMenu.tsx custom dropdown, RunsBar MC-only, CSS .section-nav/.app-menu-panel/.single-column, strings DE/EN/ES, 182 unit + 12 e2e green)
+
+---
+
 # Roadmap v8 — Guided wizard
 
 Written 2026-12-19. Plan: `plans/wizard-implementation-plan.md`. A modal

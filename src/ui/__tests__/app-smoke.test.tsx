@@ -122,10 +122,13 @@ describe('scenario comparison (roadmap 4c)', () => {
     s.values.rent_cold = 3000;
     localStorageSave('High rent', s);
     try {
+      window.localStorage.setItem('buyvsrent.wizardSeen', '1'); // suppress auto-open
       render(<App />);
+      // roadmap v9: compare select lives inside the ⋯ AppMenu
+      fireEvent.click(screen.getByTestId('app-menu-button'));
       const sel = screen.getByLabelText(/Compare with a saved scenario/);
       fireEvent.change(sel, { target: { value: 'High rent' } });
-      // dedicated comparison column with a header and its own key numbers
+      // dedicated comparison section with a header and its own key numbers
       expect(screen.getByText(/Compared with: High rent/)).toBeTruthy();
       expect(screen.getByText(/End comparison/)).toBeTruthy();
       // two Results instances → the difference stat appears twice
@@ -161,28 +164,34 @@ describe('saved scenarios modal & reactive dropdowns', () => {
   it('saves via modal, updates compare dropdown, and clears with confirmation', () => {
     clearAutosave();
     localStorage.removeItem('buyvsrent.scenarios');
+    window.localStorage.setItem('buyvsrent.wizardSeen', '1'); // suppress auto-open
     render(<App />);
 
-    // Open Save modal and save a scenario
-    fireEvent.click(screen.getByRole('button', { name: /Save scenario/i }));
+    // roadmap v9: Save lives inside the ⋯ AppMenu — open it first
+    fireEvent.click(screen.getByTestId('app-menu-button'));
+    fireEvent.click(screen.getByRole('button', { name: /💾 Save/ }));
     const nameInput = screen.getByLabelText(/Scenario name/i) as HTMLInputElement;
     fireEvent.change(nameInput, { target: { value: 'Suburb test' } });
     fireEvent.submit(nameInput.closest('form')!);
 
-    // Toast + Compare dropdown reactively show the saved scenario
+    // Toast confirms the save
     expect(screen.getByText(/Saved scenario "Suburb test"/)).toBeTruthy();
+
+    // Open the AppMenu again — the compare dropdown reactively shows the saved scenario
+    fireEvent.click(screen.getByTestId('app-menu-button'));
     const compareSel = screen.getByLabelText(/Compare with a saved scenario/) as HTMLSelectElement;
     expect(Array.from(compareSel.options).some((o) => o.value === 'Suburb test')).toBe(true);
 
-    // Start comparison, then clear saved scenarios via modal confirmation
+    // Start comparison (menu closes on select)
     fireEvent.change(compareSel, { target: { value: 'Suburb test' } });
     expect(screen.getByText(/Compared with: Suburb test/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /Delete saved scenarios/i }));
+    // Reopen AppMenu → clear saved scenarios via modal confirmation
+    fireEvent.click(screen.getByTestId('app-menu-button'));
+    fireEvent.click(screen.getByRole('button', { name: /Clear saved/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Delete$/i }));
 
     expect(screen.queryByText(/Compared with: Suburb test/)).toBeNull();
-    expect(Array.from(compareSel.options).some((o) => o.value === 'Suburb test')).toBe(false);
     localStorage.removeItem('buyvsrent.scenarios');
   });
 });

@@ -23,10 +23,11 @@ test('wizard auto-opens on a fresh visit, walks 5 steps, and finishes onto resul
   // Step 5 is the review step with the summary.
   await expect(page.getByTestId('wizard-summary')).toBeVisible();
 
-  // Finish → modal closes, results column becomes visible.
+  // Finish → modal closes, results section is visible (roadmap v9: single
+  // scrollable column — no more tab switch).
   await page.getByTestId('wizard-finish').click();
   await expect(page.getByTestId('wizard-step-5')).toBeHidden();
-  await expect(page.locator('.col-results')).toBeVisible();
+  await expect(page.locator('#section-results')).toBeVisible();
 });
 
 test('toolbar wizard button opens the wizard when auto-open is suppressed', async ({ page }) => {

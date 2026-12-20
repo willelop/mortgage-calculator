@@ -77,11 +77,13 @@ describe('wizard (roadmap v8)', () => {
     // review shows the edited price (de-DE money format: 600.000 €)
     expect(screen.getByTestId('wizard-summary').textContent).toContain('600.000');
 
-    // finish → modal closes, results tab becomes the visible column
+    // finish → modal closes, results section is present (roadmap v9: no more
+    // tab switch — single scrollable column, results always visible)
     fireEvent.click(screen.getByTestId('wizard-finish'));
     expect(screen.queryByTestId('wizard-step-5')).toBeNull();
-    const resultsCol = container.querySelector('.col-results');
-    expect(resultsCol?.hasAttribute('hidden')).toBe(false);
+    const resultsSection = container.querySelector('#section-results');
+    expect(resultsSection).toBeTruthy();
+    expect(resultsSection?.hasAttribute('hidden')).toBe(false);
     expect(window.localStorage.getItem('buyvsrent.wizardSeen')).toBe('1');
   });
 });

@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
 
 /** Mobile UX guards (viewport 390×844 from playwright.config projects/devices).
- *  Regression guards for the phone rework:
+ *  Regression guards for the phone rework (roadmap v9 live single-flow):
  *  - the parameter tabs must stay on ONE horizontally scrollable line;
- *  - the Inputs/Results switch must span the full width and be sticky;
+ *  - the section nav must be sticky and horizontally swipeable;
  *  - toolbar buttons collapse to icons (no label text) on phones;
  *  - docked bottom run bar stays single-row & compact, with expandable MC drawer;
  *  - Options menu and HelpTip tooltips stay completely inside the viewport;
@@ -43,16 +43,23 @@ test.describe('mobile layout', () => {
     expect(metrics.clientHeight).toBeLessThan(90);
   });
 
-  test('Inputs/Results switch is full-width and sticky', async ({ page }) => {
+  test('section nav is sticky and horizontally swipeable', async ({ page }) => {
     await page.goto('/');
-    const seg = page.locator('.main-tabs .mantine-SegmentedControl-root');
-    await expect(seg).toBeVisible();
-    const m = await seg.evaluate((el) => {
-      const sticky = getComputedStyle(el.closest('.main-tabs') as Element).position;
-      return { width: el.getBoundingClientRect().width, viewport: window.innerWidth, sticky };
+    const nav = page.locator('.section-nav');
+    await expect(nav).toBeVisible();
+    const m = await nav.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return {
+        position: s.position,
+        overflowX: s.overflowX,
+        flexWrap: s.flexWrap,
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+      };
     });
-    expect(m.sticky).toBe('sticky');
-    expect(m.width).toBeGreaterThan(m.viewport * 0.9);
+    expect(m.position).toBe('sticky');
+    expect(m.flexWrap).toBe('nowrap');
+    expect(m.overflowX).toBe('auto');
   });
 
   test('toolbar buttons hide their text labels on phones', async ({ page }) => {
@@ -105,8 +112,9 @@ test.describe('mobile layout', () => {
     const formScrollW = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(formScrollW, 'inputs view must not overflow horizontally').toBeLessThanOrEqual(391);
 
-    // deterministic run → auto-switch to Results → lazy Plotly chunk draws
-    await page.locator('.runs-bar button').first().click();
+    // roadmap v9: results are live — scroll to them and let the lazy Plotly
+    // chunk draw, then verify no horizontal overflow.
+    await page.locator('#section-results').scrollIntoViewIfNeeded();
     await page.waitForSelector('.results');
     await page.waitForTimeout(1500);
     const m = await page.evaluate(() => ({

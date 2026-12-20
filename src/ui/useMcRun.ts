@@ -20,8 +20,10 @@ interface Args {
 }
 
 /** Monte-Carlo run plumbing (roadmap v4 1c): worker lifecycle, run ids,
- *  progress, cancel, and the no-Worker inline fallback. The app shell keeps
- *  only the RunsBar inputs (mcOn/mcRuns/seed) and the combined run() wrapper. */
+ *  progress, cancel, and the no-Worker inline fallback. Since roadmap v9
+ *  (live single-flow), the nominal scenario recomputes live on every edit —
+ *  ▶ Run is the explicit MC action only. `runNominal` remains available for
+ *  callers that need an explicit deterministic re-run. */
 export function useMcRun(args: Args) {
   const [running, setRunning] = useState<'nominal' | 'mc' | null>(null);
   const [mcProgress, setMcProgress] = useState<number | null>(null);
