@@ -1,3 +1,27 @@
+# Roadmap v9 — Flow correction (sidebar nav + profile-reactive wizard)
+
+Plan: `plans/ui-flow-correction-plan.md` (approved 2026-12-19). One mental
+model: pick a mode → enter data → read live results → optionally run MC.
+
+- **C1 (Done, e49bf70):** mode selector (Simple/Standard/Full) on the Inputs
+  page head, reusing engine FEATURE_PROFILES.
+- **C2a (Done, b285a2c, nano):** `src/ui/wizard-steps.ts` — step sets per
+  profile + DE/EN/ES labels.
+- **C2b (Done, f20fa37):** Wizard reads `currentProfile(state)`; Simple = 5
+  steps, Standard = 6, Expert = hint + full-form button.
+- **C3a (Done, adfc824):** persistent 5-destination nav (side-nav desktop /
+  bottom-nav mobile) replaces the Inputs/Results tabs; new MC/Compare/
+  Scenarios sections; `useMcRun.onDone(kind)` navigates per run kind.
+- **C3b:** nav CSS shipped with C3a (`.app-shell`/`.side-nav`/`.bottom-nav`).
+- **C4 (Done, 10ff525):** live recompute (~300 ms debounce) on every edit;
+  runs bar is MC-only (± Randomness switch removed).
+- **C5 (Done, e99c35b):** toolbar consolidated to 🧭/language/theme/⚙/⋯ menu
+  (large model — handler wiring is state-flow-adjacent).
+- **C6 (Done):** test/e2e migration done incrementally in C3a–C5; nav e2e
+  spec added (see commit history).
+
+---
+
 # Roadmap v8 — Guided wizard
 
 Written 2026-12-19. Plan: `plans/wizard-implementation-plan.md`. A modal
