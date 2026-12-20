@@ -64,14 +64,15 @@ describe('wizard (roadmap v8)', () => {
     expect(priceInputs.length).toBeGreaterThan(0);
     fireEvent.change(priceInputs[0], { target: { value: '600000' } });
 
-    // step through to the review step
-    for (let s = 1; s <= 4; s++) {
+    // step through to the review step (step count depends on the active
+    // profile — default state is 'standard', roadmap v9 C2b)
+    for (let s = 0; s < 10 && screen.queryByTestId('wizard-finish') === null; s++) {
       fireEvent.click(screen.getByTestId('wizard-next'));
-      expect(screen.getByTestId(`wizard-step-${s + 1}`)).toBeTruthy();
     }
+    expect(screen.getByTestId('wizard-finish')).toBeTruthy();
     // back works
     fireEvent.click(screen.getByTestId('wizard-back'));
-    expect(screen.getByTestId('wizard-step-4')).toBeTruthy();
+    expect(screen.queryByTestId('wizard-finish')).toBeNull();
     fireEvent.click(screen.getByTestId('wizard-next'));
 
     // review shows the edited price (de-DE money format: 600.000 €)
@@ -83,5 +84,26 @@ describe('wizard (roadmap v8)', () => {
     const resultsCol = container.querySelector('.col-results');
     expect(resultsCol?.hasAttribute('hidden')).toBe(false);
     expect(window.localStorage.getItem('buyvsrent.wizardSeen')).toBe('1');
+  });
+
+  it('reacts to the mode: Simple shows 5 steps, Expert shows the full-form hint', () => {
+    freshStorage();
+    window.localStorage.setItem('buyvsrent.wizardSeen', '1');
+    render(<ErrorBoundary><App /></ErrorBoundary>);
+
+    // switch to Simple via the mode card (roadmap v9 C1/C2b)
+    fireEvent.click(screen.getByRole('radio', { name: /Simple/ }));
+    fireEvent.click(screen.getByTestId('open-wizard'));
+    // simple = 5 steps: walk 4 times → review (finish visible)
+    for (let s = 0; s < 4; s++) fireEvent.click(screen.getByTestId('wizard-next'));
+    expect(screen.getByTestId('wizard-finish')).toBeTruthy();
+    expect(screen.getByTestId('wizard-step-5')).toBeTruthy();
+
+    // switch to Expert (full detail) → wizard shows the full-form hint
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('radio', { name: /Full detail/ }));
+    fireEvent.click(screen.getByTestId('open-wizard'));
+    expect(screen.getByTestId('wizard-expert')).toBeTruthy();
+    expect(screen.getByTestId('wizard-full-form')).toBeTruthy();
   });
 });

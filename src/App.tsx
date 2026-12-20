@@ -511,6 +511,7 @@ export default function App(): JSX.Element {
         state={state}
         onChange={handleParamChange}
         onFinish={finishWizard}
+        onShowFullForm={() => { closeWizard(); setFormView('full'); setMainTab('inputs'); }}
       />
     </div>
     </MantineProvider>

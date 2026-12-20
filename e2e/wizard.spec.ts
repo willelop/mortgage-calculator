@@ -15,17 +15,19 @@ test('wizard auto-opens on a fresh visit, walks 5 steps, and finishes onto resul
   // Auto-open on fresh visit → step 1 visible.
   await expect(page.getByTestId('wizard-step-1')).toBeVisible();
 
-  // Walk steps 1→2→3→4→5 (review) via Next.
-  for (let i = 0; i < 4; i++) {
+  // Walk to the review step via Next (step count depends on the active
+  // profile — default is 'standard', roadmap v9 C2b).
+  for (let i = 0; i < 10; i++) {
+    if (await page.getByTestId('wizard-finish').count()) break;
     await page.getByTestId('wizard-next').click();
   }
 
-  // Step 5 is the review step with the summary.
+  // The review step shows the summary.
   await expect(page.getByTestId('wizard-summary')).toBeVisible();
 
   // Finish → modal closes, results column becomes visible.
   await page.getByTestId('wizard-finish').click();
-  await expect(page.getByTestId('wizard-step-5')).toBeHidden();
+  await expect(page.getByTestId('wizard-summary')).toBeHidden();
   await expect(page.locator('.col-results')).toBeVisible();
 });
 
