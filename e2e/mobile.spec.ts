@@ -43,16 +43,21 @@ test.describe('mobile layout', () => {
     expect(metrics.clientHeight).toBeLessThan(90);
   });
 
-  test('Inputs/Results switch is full-width and sticky', async ({ page }) => {
+  test('bottom section nav is visible and docked (roadmap v9 C3a)', async ({ page }) => {
     await page.goto('/');
-    const seg = page.locator('.main-tabs .mantine-SegmentedControl-root');
-    await expect(seg).toBeVisible();
-    const m = await seg.evaluate((el) => {
-      const sticky = getComputedStyle(el.closest('.main-tabs') as Element).position;
-      return { width: el.getBoundingClientRect().width, viewport: window.innerWidth, sticky };
+    const nav = page.locator('.bottom-nav');
+    await expect(nav).toBeVisible();
+    const m = await nav.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { width: r.width, viewport: window.innerWidth, bottom: window.innerHeight - r.bottom };
     });
-    expect(m.sticky).toBe('sticky');
+    // spans the viewport and sits at the bottom edge
     expect(m.width).toBeGreaterThan(m.viewport * 0.9);
+    expect(m.bottom).toBeLessThan(2);
+    // all five destinations present
+    for (const k of ['inputs', 'results', 'mc', 'compare', 'scenarios']) {
+      await expect(page.getByTestId(`nav-${k}-mobile`)).toBeVisible();
+    }
   });
 
   test('toolbar buttons hide their text labels on phones', async ({ page }) => {

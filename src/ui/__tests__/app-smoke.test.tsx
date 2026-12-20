@@ -127,7 +127,7 @@ describe('scenario comparison (roadmap 4c)', () => {
       fireEvent.change(sel, { target: { value: 'High rent' } });
       // dedicated comparison column with a header and its own key numbers
       expect(screen.getByText(/Compared with: High rent/)).toBeTruthy();
-      expect(screen.getByText(/End comparison/)).toBeTruthy();
+      expect(screen.getAllByText(/End comparison/).length).toBeGreaterThan(0);
       // two Results instances → the difference stat appears twice
       expect(screen.getAllByText(/Difference \(buy − rent/).length).toBeGreaterThanOrEqual(2);
     } finally {

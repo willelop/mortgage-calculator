@@ -7,10 +7,12 @@ import { expect, test } from '@playwright/test';
  */
 
 test('wizard auto-opens on a fresh visit, walks 5 steps, and finishes onto results', async ({ page }) => {
-  // Fresh visit: clear localStorage, then reload so the app sees empty storage.
+  // Fresh visit: clear storage BEFORE any page script runs (addInitScript
+  // avoids the race with the app's 250 ms autosave debounce).
+  await page.addInitScript(() => {
+    try { localStorage.clear(); } catch { /* ignore */ }
+  });
   await page.goto('/');
-  await page.evaluate(() => localStorage.clear());
-  await page.reload();
 
   // Auto-open on fresh visit → step 1 visible.
   await expect(page.getByTestId('wizard-step-1')).toBeVisible();
@@ -32,10 +34,10 @@ test('wizard auto-opens on a fresh visit, walks 5 steps, and finishes onto resul
 });
 
 test('toolbar wizard button opens the wizard when auto-open is suppressed', async ({ page }) => {
+  await page.addInitScript(() => {
+    try { localStorage.setItem('buyvsrent.wizardSeen', '1'); } catch { /* ignore */ }
+  });
   await page.goto('/');
-  // Suppress auto-open via the seen flag, then reload.
-  await page.evaluate(() => localStorage.setItem('buyvsrent.wizardSeen', '1'));
-  await page.reload();
 
   // Open via the toolbar button.
   await page.getByTestId('open-wizard').click();

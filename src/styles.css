@@ -1009,3 +1009,19 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 28px; }
 
 /* roadmap v9 C1: mode selector card on the Inputs page head */
 .mode-card { padding: 8px 10px; margin-bottom: 10px; }
+
+/* roadmap v9 C3a: section shell — sidebar on desktop, bottom nav on mobile
+   (C3b refines; colors follow the existing #fff-on-accent convention) */
+.app-shell { display: flex; gap: 14px; align-items: flex-start; }
+.side-nav { display: flex; flex-direction: column; gap: 4px; position: sticky; top: 10px; min-width: 132px; }
+.nav-item { display: flex; gap: 6px; align-items: center; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--muted); font-size: 13px; cursor: pointer; text-align: left; }
+.nav-item.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.section-main { flex: 1; min-width: 0; }
+.bottom-nav { display: none; }
+@media (max-width: 720px) {
+  .app-shell { flex-direction: column; align-items: stretch; }
+  .side-nav { display: none; }
+  .bottom-nav { display: flex; position: sticky; bottom: 0; background: var(--card); border-top: 1px solid var(--border); z-index: 5; }
+  .bottom-nav .nav-item { flex: 1; flex-direction: column; gap: 2px; font-size: 10px; padding: 6px 2px; border: none; border-radius: 0; text-align: center; }
+  .bottom-nav .nav-item.on { background: var(--card); color: var(--accent); }
+}

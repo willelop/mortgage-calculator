@@ -15,6 +15,18 @@ import { useMcRun } from './ui/useMcRun';
 import { ParamForm } from './ui/ParamForm';
 import { EssentialsForm } from './ui/EssentialsForm';
 import { Wizard } from './ui/Wizard';
+import { MonteCarloResults } from './ui/charts/MonteCarloResults';
+import { PRESETS, presetName } from './engine/presets';
+
+/** roadmap v9 C3a: the five fixed nav destinations */
+const NAV_ITEMS = [
+  { key: 'inputs', icon: '✏️', labelKey: 'navInputs' },
+  { key: 'results', icon: '📊', labelKey: 'navResults' },
+  { key: 'mc', icon: '🎲', labelKey: 'navMc' },
+  { key: 'compare', icon: '⚖', labelKey: 'navCompare' },
+  { key: 'scenarios', icon: '🗂', labelKey: 'navScenarios' },
+] as const;
+type Section = (typeof NAV_ITEMS)[number]['key'];
 import { PrintOnePager } from './ui/PrintOnePager';
 import { Results } from './ui/Results';
 import { Toolbar } from './ui/Toolbar';
@@ -75,8 +87,9 @@ export default function App(): JSX.Element {
   // executes the Monte Carlo (deterministic always runs as its base case)
   const [mcOn, setMcOn] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  // main toggle: inputs or results. Both columns stay mounted; inactive is hidden.
-  const [mainTab, setMainTab] = useState<'inputs' | 'results'>('inputs');
+  // roadmap v9 C3a: persistent section navigation (sidebar on desktop,
+  // bottom nav on mobile) replaces the Inputs/Results tab switch
+  const [section, setSection] = useState<Section>('inputs');
   // roadmap 2b: essentials card vs full tabbed form. Fresh session (no share
   // link, no autosave) starts with the card; returning users keep their choice.
   const [formView, setFormView] = useState<'essentials' | 'full'>(() => {
@@ -150,7 +163,7 @@ export default function App(): JSX.Element {
     getState: () => stateRef.current,
     refresh,
     setMc,
-    onDone: () => setMainTab('results'),
+    onDone: (kind) => setSection(kind === 'mc' ? 'mc' : 'results'),
     onError: setErrorMsg,
     errorPrefix: t.mcFailed,
     runs: mcRuns,
@@ -258,13 +271,15 @@ export default function App(): JSX.Element {
     if (mcOn) runMc(); else runNominal();
   }, [mcOn, runMc, runNominal, markRan]);
 
-  // roadmap v8: finishing the wizard runs the scenario and lands on results
+  // roadmap v9 C3a: finishing the wizard refreshes directly (no run-pipeline
+  // navigation side effects) and lands on the results section
   const finishWizard = useCallback(() => {
     setWizardOpen(false);
     lsSet('buyvsrent.wizardSeen', '1');
-    run(); // nominal run; markRan() inside retires the first-run hint
-    setMainTab('results');
-  }, [run]);
+    markRan();
+    refresh(stateRef.current);
+    setSection('results');
+  }, [refresh, markRan]);
 
   const enrolledCount = useMemo(
     () => Object.values(state.mc).filter((m) => m.enabled).length,
@@ -315,7 +330,7 @@ export default function App(): JSX.Element {
       return;
     }
     setCompareName(name);
-    setMainTab('results');
+    setSection('results');
   };
 
   // chart re-fitting after tab switches is handled by the ResizeObserver in Plot.tsx
@@ -377,23 +392,25 @@ export default function App(): JSX.Element {
         onSeedChange={setSeed}
       />
 
-      <div className="main-tabs">
-        <SegmentedControl
-          aria-label={t.mainAreaAria}
-          fullWidth
-          size="md"
-          value={mainTab}
-          onChange={(v) => setMainTab(v as 'inputs' | 'results')}
-          data={[
-            { value: 'inputs', label: t.inputsTab },
-            { value: 'results', label: t.resultsTab },
-          ]}
-        />
-      </div>
-
-      <main className={`grid ${mainTab === 'inputs' ? 'inputs-only' : 'results-only'}${compareName && compareResult ? ' compare-mode' : ''}`}>
+      {/* roadmap v9 C3a: persistent section nav (sidebar desktop / bottom
+          nav mobile) replaces the Inputs/Results SegmentedControl */}
+      <div className="app-shell">
+        <nav className="side-nav" aria-label={t.mainAreaAria}>
+          {NAV_ITEMS.map((n) => (
+            <button
+              key={n.key}
+              type="button"
+              data-testid={`nav-${n.key}`}
+              className={`nav-item${section === n.key ? ' on' : ''}`}
+              onClick={() => setSection(n.key)}
+            >
+              {n.icon} <span>{t[n.labelKey]}</span>
+            </button>
+          ))}
+        </nav>
+        <main className="section-main">
         {nominal && <PrintOnePager nominal={nominal} sens={sens} inflationPct={num(state, 'inflation')} />}
-        <div className="col-params" hidden={mainTab !== 'inputs'}>
+        <div className="col-params section" hidden={section !== 'inputs'}>
           {/* roadmap v9 C1: mode selector in one visible place (Inputs page
               head) — same profiles as the Options menu, reused from engine */}
           <div className="card mode-card" data-testid="mode-card">
@@ -434,8 +451,8 @@ export default function App(): JSX.Element {
             <ParamForm state={state} onChange={handleParamChange} />
           </div>
         </div>
-        <div className="col-results" hidden={mainTab !== 'results'}>
-          <Results nominal={nominal} mc={mc} sens={sens} inflationPct={num(state, 'inflation')} />
+        <div className="col-results section" hidden={section !== 'results'}>
+          <Results nominal={nominal} mc={null} sens={sens} inflationPct={num(state, 'inflation')} />
           <section className="card assumptions">
             <h2>{t.assumptionsTitle}</h2>
             <ul>
@@ -443,18 +460,87 @@ export default function App(): JSX.Element {
             </ul>
           </section>
         </div>
-        {compareName && compareResult && (
-          <div className="col-results col-compare">
-            <div className="compare-head">
-              <strong>⚖ {t.comparedWith}: {compareName}</strong>
-              <Button variant="default" size="xs" onClick={() => setCompareName(null)}>
-                ✕ {t.endComparison}
-              </Button>
-            </div>
-            <Results nominal={compareResult} mc={null} sens={null} inflationPct={num(state, 'inflation')} />
+        {/* roadmap v9 C3a: Monte Carlo destination — runs bar stays above the
+            shell for now (C4 makes it MC-only); results render here */}
+        <div className="section" hidden={section !== 'mc'} data-testid="section-mc">
+          <h2>{t.navMc}</h2>
+          {mc ? (
+            <MonteCarloResults mc={mc} deflate={(v) => v} realTerms={false} inflationPct={num(state, 'inflation')} />
+          ) : (
+            <div className="card"><p className="muted">{t.mcEmptyHint}</p></div>
+          )}
+        </div>
+        <div className="section" hidden={section !== 'compare'} data-testid="section-compare">
+          <h2>{t.navCompare}</h2>
+          <div className="card">
+            <select
+              value={compareName ?? ''}
+              onChange={(e) => handleCompare(e.target.value)}
+              aria-label={t.navCompare}
+              data-testid="compare-select"
+            >
+              <option value="">{compareName ? t.endComparison : `— ${t.navCompare} —`}</option>
+              {savedNames.map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
           </div>
-        )}
-      </main>
+          {compareName && compareResult ? (
+            <>
+              <div className="compare-head">
+                <strong>⚖ {t.comparedWith}: {compareName}</strong>
+                <Button variant="default" size="xs" onClick={() => setCompareName(null)}>
+                  ✕ {t.endComparison}
+                </Button>
+              </div>
+              <Results nominal={compareResult} mc={null} sens={null} inflationPct={num(state, 'inflation')} />
+            </>
+          ) : (
+            <div className="card"><p className="muted">{t.compareEmptyHint}</p></div>
+          )}
+        </div>
+        <div className="section" hidden={section !== 'scenarios'} data-testid="section-scenarios">
+          <h2>{t.navScenarios}</h2>
+          <div className="card">
+            <label className="toolbar-select-label">
+              <span>📋</span>
+              <select value={preset} onChange={(e) => onPreset(e.target.value)} aria-label={t.navScenarios} data-testid="scenario-preset">
+                <option value="">—</option>
+                {PRESETS.map((p) => (
+                  <option key={p.name} value={p.name}>{presetName(p, lang)}</option>
+                ))}
+              </select>
+            </label>
+            <div className="wizard-actions" style={{ justifyContent: 'flex-start' }}>
+              <Button size="xs" onClick={openSaveModal}>💾 {t.save}</Button>
+              <Button size="xs" variant="default" onClick={share}>🔗 {t.shareTitle}</Button>
+            </div>
+            {savedNames.length > 0 && (
+              <ul className="drivers-list">
+                {savedNames.map((n) => (
+                  <li key={n} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <span style={{ flex: 1 }}>{n}</span>
+                    <Button size="xs" variant="default" onClick={() => loadScenario(n)}>{t.loadScenario}</Button>
+                    <Button size="xs" variant="subtle" color="red" onClick={() => deleteSavedOne(n)} aria-label={t.deleteAria(n)}>✕</Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+        </main>
+        <nav className="bottom-nav" aria-label={t.mainAreaAria}>
+          {NAV_ITEMS.map((n) => (
+            <button
+              key={n.key}
+              type="button"
+              data-testid={`nav-${n.key}-mobile`}
+              className={`nav-item${section === n.key ? ' on' : ''}`}
+              onClick={() => setSection(n.key)}
+            >
+              {n.icon} <span>{t[n.labelKey]}</span>
+            </button>
+          ))}
+        </nav>
+      </div>
 
       <footer>
         <span>{t.footer}</span>
@@ -511,7 +597,7 @@ export default function App(): JSX.Element {
         state={state}
         onChange={handleParamChange}
         onFinish={finishWizard}
-        onShowFullForm={() => { closeWizard(); setFormView('full'); setMainTab('inputs'); }}
+        onShowFullForm={() => { closeWizard(); setFormView('full'); setSection('inputs'); }}
       />
     </div>
     </MantineProvider>

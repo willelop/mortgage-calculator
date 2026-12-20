@@ -9,8 +9,9 @@ interface Args {
   refresh: (s: ParamState) => void;
   /** store the MC result */
   setMc: (m: McResult | null) => void;
-  /** called after a completed run (switch to the results tab) */
-  onDone: () => void;
+  /** called after a completed run — kind tells nominal vs MC apart
+   *  (roadmap v9 C3a: App navigates to the matching section) */
+  onDone: (kind: 'nominal' | 'mc') => void;
   /** show the error modal */
   onError: (msg: string) => void;
   /** localized "Monte Carlo failed: " prefix */
@@ -46,7 +47,7 @@ export function useMcRun(args: Args) {
         if (msg.id === runIdRef.current) {
           argsRef.current.setMc(msg.result ?? null);
           argsRef.current.refresh(argsRef.current.getState());
-          argsRef.current.onDone();
+          argsRef.current.onDone('mc');
         }
         setMcProgress(null);
         setRunning(null);
@@ -75,7 +76,7 @@ export function useMcRun(args: Args) {
     setTimeout(() => {
       argsRef.current.refresh(argsRef.current.getState());
       setRunning(null);
-      argsRef.current.onDone();
+      argsRef.current.onDone('nominal');
     }, 10);
   }, []);
 
@@ -89,7 +90,7 @@ export function useMcRun(args: Args) {
           const res = runMonteCarlo(getState(), { runs, seed });
           argsRef.current.setMc(res);
           argsRef.current.refresh(getState());
-          argsRef.current.onDone();
+          argsRef.current.onDone('mc');
         } finally {
           setRunning(null);
         }
