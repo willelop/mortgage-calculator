@@ -123,7 +123,7 @@ describe('scenario comparison (roadmap 4c)', () => {
     localStorageSave('High rent', s);
     try {
       render(<App />);
-      const sel = screen.getByLabelText(/Compare with a saved scenario/);
+      const sel = screen.getByTestId('compare-select');
       fireEvent.change(sel, { target: { value: 'High rent' } });
       // dedicated comparison column with a header and its own key numbers
       expect(screen.getByText(/Compared with: High rent/)).toBeTruthy();
@@ -178,22 +178,23 @@ describe('saved scenarios modal & reactive dropdowns', () => {
     localStorage.removeItem('buyvsrent.scenarios');
     render(<App />);
 
-    // Open Save modal and save a scenario
-    fireEvent.click(screen.getByRole('button', { name: /Save scenario/i }));
+    // Open Save modal via the Scenarios section and save a scenario
+    fireEvent.click(screen.getByTestId('scenarios-save'));
     const nameInput = screen.getByLabelText(/Scenario name/i) as HTMLInputElement;
     fireEvent.change(nameInput, { target: { value: 'Suburb test' } });
     fireEvent.submit(nameInput.closest('form')!);
 
-    // Toast + Compare dropdown reactively show the saved scenario
+    // Toast + Compare select reactively show the saved scenario
     expect(screen.getByText(/Saved scenario "Suburb test"/)).toBeTruthy();
-    const compareSel = screen.getByLabelText(/Compare with a saved scenario/) as HTMLSelectElement;
+    const compareSel = screen.getByTestId('compare-select') as HTMLSelectElement;
     expect(Array.from(compareSel.options).some((o) => o.value === 'Suburb test')).toBe(true);
 
-    // Start comparison, then clear saved scenarios via modal confirmation
+    // Start comparison, then clear saved scenarios via the ⋯ menu + confirmation
     fireEvent.change(compareSel, { target: { value: 'Suburb test' } });
     expect(screen.getByText(/Compared with: Suburb test/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /Delete saved scenarios/i }));
+    fireEvent.click(screen.getByTestId('app-menu'));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Clear saved/i }));
     fireEvent.click(screen.getByRole('button', { name: /^Delete$/i }));
 
     expect(screen.queryByText(/Compared with: Suburb test/)).toBeNull();

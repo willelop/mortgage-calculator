@@ -518,8 +518,8 @@ export default function App(): JSX.Element {
               </select>
             </label>
             <div className="wizard-actions" style={{ justifyContent: 'flex-start' }}>
-              <Button size="xs" onClick={openSaveModal}>💾 {t.save}</Button>
-              <Button size="xs" variant="default" onClick={share}>🔗 {t.shareTitle}</Button>
+              <Button size="xs" onClick={openSaveModal} data-testid="scenarios-save">💾 {t.save}</Button>
+              <Button size="xs" variant="default" onClick={share} data-testid="scenarios-share">🔗 {t.shareTitle}</Button>
             </div>
             {savedNames.length > 0 && (
               <ul className="drivers-list">

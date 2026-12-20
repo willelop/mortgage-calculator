@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActionIcon, Button } from '@mantine/core';
+import { ActionIcon, Button, Menu } from '@mantine/core';
 import { ParamState } from '../engine/params';
 import { PRESETS, presetName, presetDescription } from '../engine/presets';
 import { Lang } from '../i18n';
@@ -46,6 +46,8 @@ const STR = {
     saveFirst: 'Erst ein Szenario speichern',
     compareEnd: '— beenden —',
     compareChoose: '— Vergleichen —',
+    menu: 'Menü',
+    menuAria: 'Weitere Aktionen',
   },
   en: {
     lang: 'Language',
@@ -67,6 +69,8 @@ const STR = {
     saveFirst: 'Save a scenario first',
     compareEnd: '— end —',
     compareChoose: '— Compare —',
+    menu: 'Menu',
+    menuAria: 'More actions',
   },
   es: {
     lang: 'Idioma',
@@ -88,6 +92,8 @@ const STR = {
     saveFirst: 'Guarda antes un escenario',
     compareEnd: '— terminar —',
     compareChoose: '— Comparar —',
+    menu: 'Menú',
+    menuAria: 'Más acciones',
   },
 } as const;
 
@@ -156,36 +162,45 @@ export function Toolbar({
       >
         {theme === 'dark' ? '☀️' : '🌙'}
       </ActionIcon>
-      <ToolbarSelect icon="📋" label={t.preset} value={preset} aria={t.presetAria} onChange={onPreset}>
-        <option value="">{t.presetOption}</option>
-        {PRESETS.map((p) => (
-          <option key={p.name} value={p.name} title={presetDescription(p, lang)}>{presetName(p, lang)}</option>
-        ))}
-        {savedNames.length > 0 && (
-          <optgroup label={t.savedScenarios}>
-            {savedNames.map((n) => (
-              <option key={n} value={`__local:${n}`}>{n}</option>
-            ))}
-          </optgroup>
-        )}
-      </ToolbarSelect>
-      <ToolbarButton icon="🔗" label={t.share} title={t.share} onClick={onShare} />
-      <ToolbarButton icon="💾" label={t.save} title={t.saveTitle} onClick={onSave} />
-      {savedNames.length > 0 && (
-        <ToolbarButton icon="🗑" label={t.clearSaved} title={t.clearTitle} onClick={onClearSaved} variant="light" color="red" />
-      )}
-      <ToolbarButton icon="↺" label={t.reset} title={t.resetTitle} onClick={onReset} />
+      {/* roadmap v9 C5: everything except wizard/language/theme/options
+          consolidated into one ⋯ menu */}
+      <Menu position="bottom-end" shadow="md" width={240} transitionProps={{ duration: 0 }}>
+        <Menu.Target>
+          <Button variant="default" data-testid="app-menu" aria-label={t.menuAria} title={t.menuAria}>
+            ⋯ <span className="btn-text">{t.menu}</span>
+          </Button>
+        </Menu.Target>
+        <Menu.Dropdown>
+          <Menu.Label>{t.preset}</Menu.Label>
+          {PRESETS.map((p) => (
+            <Menu.Item
+              key={p.name}
+              onClick={() => onPreset(p.name)}
+              rightSection={preset === p.name ? '✓' : undefined}
+              title={presetDescription(p, lang)}
+            >
+              {presetName(p, lang)}
+            </Menu.Item>
+          ))}
+          <Menu.Divider />
+          <Menu.Item onClick={onShare}>🔗 {t.share}</Menu.Item>
+          <Menu.Item onClick={onSave}>💾 {t.save}</Menu.Item>
+          {savedNames.length > 0 && (
+            <>
+              <Menu.Divider />
+              <Menu.Label>{t.savedScenarios}</Menu.Label>
+              {savedNames.map((n) => (
+                <Menu.Item key={n} onClick={() => onCompare(n)}>⚖ {n}</Menu.Item>
+              ))}
+              <Menu.Item color="red" onClick={onClearSaved}>🗑 {t.clearSaved}</Menu.Item>
+            </>
+          )}
+          <Menu.Divider />
+          <Menu.Item onClick={() => window.print()}>🖨 {t.print}</Menu.Item>
+          <Menu.Item color="red" onClick={onReset}>↺ {t.reset}</Menu.Item>
+        </Menu.Dropdown>
+      </Menu>
       <OptionsMenu state={state} onChange={onStateChange} />
-      <ToolbarButton icon="🖨" label={t.print} title={t.print} onClick={() => window.print()} className="print-btn" />
-      <ToolbarSelect
-        icon="⚖" label={t.compare} value={compareName ?? ''} aria={t.compareAria}
-        title={savedNames.length === 0 ? t.saveFirst : undefined} onChange={onCompare}
-      >
-        <option value="">{compareName ? t.compareEnd : t.compareChoose}</option>
-        {savedNames.map((n) => (
-          <option key={n} value={n}>{n}</option>
-        ))}
-      </ToolbarSelect>
     </div>
   );
 }
