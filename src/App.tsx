@@ -3,7 +3,10 @@ import { MantineProvider, Button, SegmentedControl } from '@mantine/core';
 import { SaveModal, ShareModal, ConfirmModal, ErrorModal } from './ui/AppModals';
 import { mantineTheme } from './ui/mantine-theme';
 import { STR } from './ui/app-strings';
-import { ParamState, defaultState, switchOn, num } from './engine/params';
+import {
+  ParamState, defaultState, switchOn, num,
+  FEATURE_PROFILES, applyFeatureProfile, currentProfile, ProfileKey,
+} from './engine/params';
 import { runScenario, ScenarioResult } from './engine/simulate';
 import { sondertilgungWarning, paymentModeWarning, renterDepletedWarning } from './engine/warnings';
 import { McResult } from './engine/monte-carlo';
@@ -391,6 +394,26 @@ export default function App(): JSX.Element {
       <main className={`grid ${mainTab === 'inputs' ? 'inputs-only' : 'results-only'}${compareName && compareResult ? ' compare-mode' : ''}`}>
         {nominal && <PrintOnePager nominal={nominal} sens={sens} inflationPct={num(state, 'inflation')} />}
         <div className="col-params" hidden={mainTab !== 'inputs'}>
+          {/* roadmap v9 C1: mode selector in one visible place (Inputs page
+              head) — same profiles as the Options menu, reused from engine */}
+          <div className="card mode-card" data-testid="mode-card">
+            <SegmentedControl
+              fullWidth
+              size="xs"
+              aria-label={lang === 'de' ? 'Detailgrad wählen' : lang === 'es' ? 'Elegir nivel de detalle' : 'Choose detail level'}
+              value={currentProfile(state)}
+              onChange={(k) => handleParamChange(applyFeatureProfile(state, k as ProfileKey))}
+              data={[
+                ...FEATURE_PROFILES.map((p) => ({
+                  value: p.key,
+                  label: `${p.icon} ${lang === 'de' ? p.labelDe : p.label}`,
+                })),
+                ...(currentProfile(state) === 'custom'
+                  ? [{ value: 'custom' as const, disabled: true, label: lang === 'de' ? '✳️ Individuell' : lang === 'es' ? '✳️ Personalizado' : '✳️ Custom' }]
+                  : []),
+              ]}
+            />
+          </div>
           <EssentialsForm
             state={state}
             onChange={handleParamChange}

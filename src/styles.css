@@ -1006,3 +1006,6 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 28px; }
 }
 .wizard-summary ul li:last-child { border-bottom: none; }
 .wizard-summary ul strong { color: var(--text); }
+
+/* roadmap v9 C1: mode selector card on the Inputs page head */
+.mode-card { padding: 8px 10px; margin-bottom: 10px; }
