@@ -13,7 +13,6 @@ import { McResult } from './engine/monte-carlo';
 import { sensitivityAnalysis, SensitivityResult } from './engine/sensitivity';
 import { useMcRun } from './ui/useMcRun';
 import { ParamForm } from './ui/ParamForm';
-import { EssentialsForm } from './ui/EssentialsForm';
 import { Wizard } from './ui/Wizard';
 import { MonteCarloResults } from './ui/charts/MonteCarloResults';
 import { PRESETS, presetName } from './engine/presets';
@@ -87,43 +86,15 @@ export default function App(): JSX.Element {
   // roadmap v9 C3a: persistent section navigation (sidebar on desktop,
   // bottom nav on mobile) replaces the Inputs/Results tab switch
   const [section, setSection] = useState<Section>('inputs');
-  // roadmap 2b: essentials card vs full tabbed form. Fresh session (no share
-  // link, no autosave) starts with the card; returning users keep their choice.
-  const [formView, setFormView] = useState<'essentials' | 'full'>(() => {
-    const stored = lsGet('buyvsrent.formView');
-    if (stored === 'essentials' || stored === 'full') return stored;
-    const fresh = !fromLocation() && !loadAutosave();
-    return fresh ? 'essentials' : 'full';
-  });
-  useEffect(() => {
-    lsSet('buyvsrent.formView', formView);
-  }, [formView]);
 
-  // roadmap 2f: keys the user has edited at least once (dot guidance on the
-  // essentials card), plus a "has run" flag that retires the first-run hint
-  const [touched, setTouched] = useState<Set<string>>(() => {
-    try { return new Set(JSON.parse(lsGet('buyvsrent.touched') ?? '[]')); }
-    catch { return new Set(); }
-  });
-  const touchedRef = useRef(touched);
-  const [hasRun, setHasRun] = useState(() => lsGet('buyvsrent.ran') === '1');
-
-  const markTouched = useCallback((keys: string[]) => {
-    const merged = new Set(touchedRef.current);
-    for (const k of keys) merged.add(k);
-    touchedRef.current = merged;
-    setTouched(merged);
-    lsSet('buyvsrent.touched', JSON.stringify([...merged]));
-  }, []);
+  // roadmap v9: the essentials card / full-form toggle is gone — the full
+  // tabbed form is always shown; the wizard is the guided entry path.
 
   // roadmap v9 C4: live recompute — debounce timer for the nominal refresh
   const liveTimer = useRef<number | undefined>(undefined);
 
-  // param edits flow through here so changed value keys get marked touched
+  // param edits flow through here; results recompute live (C4)
   const handleParamChange = useCallback((next: ParamState) => {
-    const prev = stateRef.current;
-    const changed = Object.keys(next.values).filter((k) => prev.values[k] !== next.values[k]);
-    if (changed.length > 0) markTouched(changed);
     setState(next);
     // live results: recompute nominal + sensitivity ~300 ms after the last
     // edit; MC results go stale on any edit, so they are cleared
@@ -132,18 +103,7 @@ export default function App(): JSX.Element {
       refresh(next);
       setMc(null);
     }, 300);
-  }, [markTouched, refresh]);
-
-  const clearTouched = useCallback(() => {
-    touchedRef.current = new Set();
-    setTouched(new Set());
-    lsRemove('buyvsrent.touched');
-  }, []);
-
-  const markRan = useCallback(() => {
-    setHasRun(true);
-    lsSet('buyvsrent.ran', '1');
-  }, []);
+  }, [refresh]);
 
   // latest state for use inside callbacks that must see the current value
   const stateRef = useRef(state);
@@ -277,19 +237,17 @@ export default function App(): JSX.Element {
   // roadmap v9 C4: ▶ Run is the Monte-Carlo action only — the nominal
   // scenario recomputes live on every edit (see handleParamChange)
   const run = useCallback(() => {
-    markRan(); // retires the first-run hint (roadmap 2f)
     runMc();
-  }, [runMc, markRan]);
+  }, [runMc]);
 
   // roadmap v9 C3a: finishing the wizard refreshes directly (no run-pipeline
   // navigation side effects) and lands on the results section
   const finishWizard = useCallback(() => {
     setWizardOpen(false);
     lsSet('buyvsrent.wizardSeen', '1');
-    markRan();
     refresh(stateRef.current);
     setSection('results');
-  }, [refresh, markRan]);
+  }, [refresh]);
 
   const enrolledCount = useMemo(
     () => Object.values(state.mc).filter((m) => m.enabled).length,
@@ -327,7 +285,6 @@ export default function App(): JSX.Element {
     } else if (confirmAction === 'reset') {
       applyState(defaultState());
       scenarios.onPreset(''); // clear the preset select too
-      clearTouched(); // fresh start: the needed-dots come back (roadmap 2f)
       showToast(t.resetToast);
     }
     setConfirmAction(null);
@@ -340,7 +297,7 @@ export default function App(): JSX.Element {
       return;
     }
     setCompareName(name);
-    setSection('results');
+    setSection('compare');
   };
 
   // chart re-fitting after tab switches is handled by the ResizeObserver in Plot.tsx
@@ -439,25 +396,10 @@ export default function App(): JSX.Element {
               ]}
             />
           </div>
-          <EssentialsForm
-            state={state}
-            onChange={handleParamChange}
-            hidden={formView !== 'essentials'}
-            onShowAll={() => setFormView('full')}
-            touched={formView === 'essentials' && !hasRun ? touched : undefined}
-            showFirstRunHint={!hasRun}
-          />
-          <div hidden={formView !== 'full'} data-testid="full-form">
-            <Button
-              variant="subtle"
-              size="xs"
-              onClick={() => setFormView('essentials')}
-              data-testid="show-essentials"
-            >
-              ← {t.showEssentialsOnly}
-            </Button>
-            <ParamForm state={state} onChange={handleParamChange} />
-          </div>
+          {/* roadmap v9: the full tabbed form is always shown — the
+              essentials card / toggle was removed (wizard is the guided
+              entry path) */}
+          <ParamForm state={state} onChange={handleParamChange} />
         </div>
         <div className="col-results section" hidden={section !== 'results'}>
           <Results nominal={nominal} mc={null} sens={sens} inflationPct={num(state, 'inflation')} />
@@ -605,7 +547,7 @@ export default function App(): JSX.Element {
         state={state}
         onChange={handleParamChange}
         onFinish={finishWizard}
-        onShowFullForm={() => { closeWizard(); setFormView('full'); setSection('inputs'); }}
+        onShowFullForm={() => { closeWizard(); setSection('inputs'); }}
       />
     </div>
     </MantineProvider>
