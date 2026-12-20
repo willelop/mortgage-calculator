@@ -110,9 +110,10 @@ test.describe('mobile layout', () => {
     const formScrollW = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(formScrollW, 'inputs view must not overflow horizontally').toBeLessThanOrEqual(391);
 
-    // deterministic run → auto-switch to Results → lazy Plotly chunk draws
-    await page.locator('.runs-bar button').first().click();
-    await page.waitForSelector('.results');
+    // results are live now (roadmap v9 C4): switch via the bottom nav,
+    // no Run needed — the lazy Plotly chunk draws on first visibility
+    await page.getByTestId('nav-results-mobile').click();
+    await page.waitForSelector('.col-results:not([hidden]) .results');
     await page.waitForTimeout(1500);
     const m = await page.evaluate(() => ({
       scrollW: document.documentElement.scrollWidth,

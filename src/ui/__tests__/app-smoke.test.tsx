@@ -136,6 +136,21 @@ describe('scenario comparison (roadmap 4c)', () => {
   });
 });
 
+describe('live recompute (roadmap v9 C4)', () => {
+  it('results update ~300 ms after an edit without pressing Run', async () => {
+    clearAutosave();
+    render(<App />);
+    const before = document.querySelector('.col-results')?.textContent;
+    const rent = screen.getAllByDisplayValue('1650')
+      .filter((el) => (el as HTMLInputElement).type === 'number')[0];
+    fireEvent.change(rent, { target: { value: '2000' } });
+    // debounce 300 ms + sensitivity sweep — wait generously
+    await new Promise((r) => setTimeout(r, 1500));
+    const after = document.querySelector('.col-results')?.textContent;
+    expect(after).not.toBe(before);
+  });
+});
+
 describe('dark theme toggle', () => {
   it('toggles data-theme on <html> and persists the choice', () => {
     clearAutosave();

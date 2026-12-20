@@ -83,9 +83,6 @@ export default function App(): JSX.Element {
   }, [refresh]);
   const [mcRuns, setMcRuns] = useState(1000);
   const [seed, setSeed] = useState(42);
-  // one run flow (roadmap 2e): ± Randomness toggle decides whether ▶ Run also
-  // executes the Monte Carlo (deterministic always runs as its base case)
-  const [mcOn, setMcOn] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   // roadmap v9 C3a: persistent section navigation (sidebar on desktop,
   // bottom nav on mobile) replaces the Inputs/Results tab switch
@@ -119,13 +116,23 @@ export default function App(): JSX.Element {
     lsSet('buyvsrent.touched', JSON.stringify([...merged]));
   }, []);
 
+  // roadmap v9 C4: live recompute — debounce timer for the nominal refresh
+  const liveTimer = useRef<number | undefined>(undefined);
+
   // param edits flow through here so changed value keys get marked touched
   const handleParamChange = useCallback((next: ParamState) => {
     const prev = stateRef.current;
     const changed = Object.keys(next.values).filter((k) => prev.values[k] !== next.values[k]);
     if (changed.length > 0) markTouched(changed);
     setState(next);
-  }, [markTouched]);
+    // live results: recompute nominal + sensitivity ~300 ms after the last
+    // edit; MC results go stale on any edit, so they are cleared
+    window.clearTimeout(liveTimer.current);
+    liveTimer.current = window.setTimeout(() => {
+      refresh(next);
+      setMc(null);
+    }, 300);
+  }, [markTouched, refresh]);
 
   const clearTouched = useCallback(() => {
     touchedRef.current = new Set();
@@ -149,7 +156,10 @@ export default function App(): JSX.Element {
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2500);
   }, []);
 
-  useEffect(() => () => window.clearTimeout(toastTimerRef.current), []);
+  useEffect(() => () => {
+    window.clearTimeout(toastTimerRef.current);
+    window.clearTimeout(liveTimer.current);
+  }, []);
 
   // Mobile-friendly modals replacing window.prompt / window.alert
   const [saveModalOpen, setSaveModalOpen] = useState(false);
@@ -169,7 +179,7 @@ export default function App(): JSX.Element {
     runs: mcRuns,
     seed,
   });
-  const { running, mcProgress, runNominal, runMc, cancelMc } = mcRun;
+  const { running, mcProgress, runMc, cancelMc } = mcRun;
 
   // saved scenarios, presets and compare selection (roadmap v4 1b)
   const scenarios = useScenarios({
@@ -264,12 +274,12 @@ export default function App(): JSX.Element {
   // renter's savings ran dry (roadmap v5 2a): derived from the last nominal run
   const renterDepleted = useMemo(() => (nominal ? renterDepletedWarning(nominal) : null), [nominal]);
 
-  // the single ▶ Run action (roadmap 2e): deterministic always, MC on top when
-  // the ± Randomness toggle is on (both paths recompute nominal + sensitivity)
+  // roadmap v9 C4: ▶ Run is the Monte-Carlo action only — the nominal
+  // scenario recomputes live on every edit (see handleParamChange)
   const run = useCallback(() => {
     markRan(); // retires the first-run hint (roadmap 2f)
-    if (mcOn) runMc(); else runNominal();
-  }, [mcOn, runMc, runNominal, markRan]);
+    runMc();
+  }, [runMc, markRan]);
 
   // roadmap v9 C3a: finishing the wizard refreshes directly (no run-pipeline
   // navigation side effects) and lands on the results section
@@ -384,8 +394,6 @@ export default function App(): JSX.Element {
         seed={seed}
         mcProgress={mcProgress}
         enrolledCount={enrolledCount}
-        mcOn={mcOn}
-        onMcToggle={setMcOn}
         onRun={run}
         onCancelMc={cancelMc}
         onMcRunsChange={setMcRuns}

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Button, NumberInput, Switch } from '@mantine/core';
+import { Button, NumberInput } from '@mantine/core';
 
 interface Props {
   lang: 'de' | 'en' | 'es';
@@ -8,10 +8,8 @@ interface Props {
   seed: number;
   mcProgress: number | null;
   enrolledCount: number;
-  /** ± Randomness toggle (roadmap 2e): off → Run is deterministic-only */
-  mcOn: boolean;
-  onMcToggle: (v: boolean) => void;
-  /** the single run action — App decides nominal vs MC from mcOn */
+  /** roadmap v9 C4: the bar is MC-only now — the nominal scenario recomputes
+   *  live on every edit, so ▶ Run always runs the Monte Carlo */
   onRun: () => void;
   onCancelMc: () => void;
   onMcRunsChange: (v: number) => void;
@@ -76,12 +74,11 @@ const STR = {
  *  One run flow (roadmap 2e): ▶ Run plus a ± Randomness (MC) toggle; runs &
  *  seed live in the Advanced drawer. */
 export function RunsBar({
-  lang, running, mcRuns, seed, mcProgress, enrolledCount, mcOn,
-  onMcToggle, onRun, onCancelMc, onMcRunsChange, onSeedChange,
+  lang, running, mcRuns, seed, mcProgress, enrolledCount,
+  onRun, onCancelMc, onMcRunsChange, onSeedChange,
 }: Props): JSX.Element {
   const t = STR[lang];
   const [showMcOpts, setShowMcOpts] = useState(false);
-  const mcUnavailable = enrolledCount === 0;
 
   return (
     <div className="runs-bar">
@@ -129,20 +126,10 @@ export function RunsBar({
                 : (
                   <>
                     <span>▶ {t.run}</span>
-                    {mcOn && <span className="mobile-run-tag">🎲</span>}
+                    <span className="mobile-run-tag">🎲</span>
                   </>
                 )}
           </Button>
-          <Switch
-            size="sm"
-            className="mc-run-switch"
-            checked={mcOn}
-            onChange={(e) => onMcToggle(e.currentTarget.checked)}
-            disabled={running !== null}
-            aria-label={t.mcToggleAria}
-            title={mcUnavailable ? t.mcDisabled : undefined}
-            label={t.mcToggle}
-          />
           <Button
             variant="default"
             className="mc-opts-toggle"
