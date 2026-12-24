@@ -30,6 +30,13 @@ const DIST_LABELS_ES: Record<Dist, string> = {
   triangular: 'Triangular',
 };
 
+const DIST_LABELS_IT: Record<Dist, string> = {
+  lognormal: 'Lognormale',
+  normal: 'Normale',
+  uniform: 'Uniforme',
+  triangular: 'Triangolare',
+};
+
 const MC_STR: Record<Lang, { toggleTitle: string; enrollAria: (l: string) => string; distAria: (l: string) => string }> = {
   de: {
     toggleTitle: 'In der Monte-Carlo-Simulation zufällig variieren',
@@ -45,6 +52,11 @@ const MC_STR: Record<Lang, { toggleTitle: string; enrollAria: (l: string) => str
     toggleTitle: 'Variar aleatoriamente en la simulación de Monte Carlo',
     enrollAria: (l) => `Incluir ${l} en Monte Carlo`,
     distAria: (l) => `Distribución de ${l}`,
+  },
+  it: {
+    toggleTitle: 'Variare casualmente nella simulazione di Monte Carlo',
+    enrollAria: (l) => `Includi ${l} nel Monte Carlo`,
+    distAria: (l) => `Distribuzione di ${l}`,
   },
 };
 
@@ -150,7 +162,7 @@ export function McEditor({
   const spec = state.mc[def.key];
   if (!spec) return <></>;
   const distLabels: Record<Dist, string> =
-    lang === 'de' ? DIST_LABELS_DE : lang === 'es' ? DIST_LABELS_ES : DIST_LABELS;
+    lang === 'de' ? DIST_LABELS_DE : lang === 'es' ? DIST_LABELS_ES : lang === 'it' ? DIST_LABELS_IT : DIST_LABELS;
   return (
     <div className="param-mc">
       <select

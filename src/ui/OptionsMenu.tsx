@@ -44,6 +44,15 @@ const T: Record<Lang, {
     on: 'sí',
     off: 'no',
   },
+  it: {
+    menu: 'Opzioni',
+    menuTitle: 'Attivare o disattivare le funzioni',
+    head: '⚙️ Funzioni sì / no',
+    close: 'Chiudi opzioni',
+    enableAria: (l) => `Attiva ${l}`,
+    on: 'sì',
+    off: 'no',
+  },
 };
 
 /**
@@ -111,7 +120,7 @@ export function OptionsMenu({ state, onChange }: Props): JSX.Element {
               <SegmentedControl
                 fullWidth
                 size="xs"
-                aria-label={lang === 'de' ? 'Merkmale-Profil wählen' : 'Choose feature profile'}
+                aria-label={lang === 'de' ? 'Merkmale-Profil wählen' : lang === 'it' ? 'Scegli profilo delle funzioni' : 'Choose feature profile'}
                 value={currentProfile(state)}
                 onChange={(k) => onChange(applyFeatureProfile(state, k as ProfileKey))}
                 data={[
@@ -123,7 +132,7 @@ export function OptionsMenu({ state, onChange }: Props): JSX.Element {
                     ? [{
                         value: 'custom' as const,
                         disabled: true,
-                        label: lang === 'de' ? '✳️ Individuell' : '✳️ Custom',
+                        label: lang === 'de' ? '✳️ Individuell' : lang === 'es' || lang === 'it' ? '✳️ Personalizado' : '✳️ Custom',
                       }]
                     : []),
                 ]}

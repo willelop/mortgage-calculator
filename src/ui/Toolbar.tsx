@@ -95,6 +95,29 @@ const STR = {
     menu: 'Menú',
     menuAria: 'Más acciones',
   },
+  it: {
+    lang: 'Lingua',
+    themeTitle: (dark: boolean) => (dark ? 'Passa al tema chiaro' : 'Passa al tema scuro'),
+    preset: 'Preimpostazione',
+    presetAria: 'Scegli preimpostazione',
+    presetOption: '— Preimpostazione —',
+    savedScenarios: 'Scenari salvati',
+    share: 'Condividi link',
+    save: 'Salva',
+    saveTitle: 'Salva scenario',
+    clearSaved: 'Elimina salvati',
+    clearTitle: 'Elimina scenari salvati',
+    reset: 'Ripristina',
+    resetTitle: 'Ripristina valori predefiniti',
+    print: 'Stampa / PDF',
+    compare: '⚖ Confronta',
+    compareAria: 'Confronta con uno scenario salvato',
+    saveFirst: 'Salva prima uno scenario',
+    compareEnd: '— termina —',
+    compareChoose: '— Confronta —',
+    menu: 'Menù',
+    menuAria: 'Altre azioni',
+  },
 } as const;
 
 /** Icon + label toolbar button (the text hides on phones via .btn-text). */
@@ -144,13 +167,14 @@ export function Toolbar({
         icon="🌐"
         label={t.lang}
         value={lang}
-        aria={lang === 'de' ? 'Sprache wählen' : lang === 'es' ? 'Elegir idioma' : 'Choose language'}
+        aria={lang === 'de' ? 'Sprache wählen' : lang === 'es' ? 'Elegir idioma' : lang === 'it' ? 'Scegli lingua' : 'Choose language'}
         title={t.lang}
         onChange={(v) => onLangChange(v as Lang)}
       >
         <option value="en">English</option>
         <option value="de">Deutsch</option>
         <option value="es">Español</option>
+        <option value="it">Italiano</option>
       </ToolbarSelect>
       <ActionIcon
         variant="default"

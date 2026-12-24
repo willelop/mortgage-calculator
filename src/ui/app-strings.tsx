@@ -1,4 +1,4 @@
-/** App-level UI strings (DE/EN/ES). Extracted from App.tsx (roadmap v4 1a)
+/** App-level UI strings (DE/EN/ES/IT). Extracted from App.tsx (roadmap v4 1a)
  *  so string changes don't re-open the app shell. English is the test language.
  *  `.tsx` because the `assumptions` entries hold JSX fragments. */
 export const STR = {
@@ -164,6 +164,61 @@ export const STR = {
         <li>Las plusvalías de la vivienda habitual quedan exentas tras el plazo de 10 años del §23 EStG (desactivable).</li>
         <li>Sin efectos del impuesto sobre la renta (p. ej., sin amortización deducible ni deducibilidad fiscal — solo uso propio).</li>
         <li>Los detalles de cada supuesto están en las ayudas de los parámetros del formulario.</li>
+      </>
+    ),
+  },
+  it: {
+    sharedLoaded: 'Scenario condiviso caricato.',
+    restored: 'Ultima sessione ripristinata.',
+    newVersion: '🔄 Nuova versione installata — ricarica la pagina.',
+    mcFailed: 'Monte Carlo non riuscito: ',
+    copied: 'Link copiato negli appunti.',
+    myScenario: 'Il mio scenario',
+    savedToast: (name: string) => `Scenario «${name}» salvato.`,
+    loadedToast: (name: string) => `Scenario «${name}» caricato.`,
+    clearedToast: 'Scenari salvati eliminati.',
+    resetToast: 'Ripristinato ai valori predefiniti.',
+    h1: 'Comprare o affittare — Calcolatore immobiliare',
+    germany: 'Germania',
+    subtitle: 'Analisi deterministica + Monte Carlo. Tutti i dati restano nel tuo browser.',
+    mainAreaAria: 'Area principale',
+    inputsTab: '✏️ Ingressi',
+    resultsTab: '📊 Risultati',
+    navInputs: 'Ingressi',
+    navResults: 'Risultati',
+    navMc: 'Monte Carlo',
+    navCompare: 'Confronta',
+    navScenarios: 'Scenari',
+    mcEmptyHint: 'Nessuna simulazione di Monte Carlo ancora eseguita. Configura la casualità e premi ▶ Esegui.',
+    compareEmptyHint: 'Scegli uno scenario salvato da confrontare.',
+    loadScenario: 'Carica',
+    assumptionsTitle: 'Ipotesi e limiti del modello',
+    comparedWith: 'Confrontato con',
+    endComparison: 'Termina confronto',
+    footer: '100 % nel browser, generato con IA (Mistral Vibe) — pronto per GitHub Pages. Nessun dato lascia il tuo browser.',
+    saveModalTitle: 'Salva scenario localmente',
+    scenarioName: 'Nome dello scenario',
+    cancel: 'Annulla',
+    save: 'Salva',
+    savedList: 'Scenari salvati:',
+    deleteAria: (name: string) => `Elimina ${name}`,
+    shareTitle: 'Condividi link',
+    sharedLinkAria: 'Link condiviso',
+    close: 'Chiudi',
+    clearConfirmTitle: 'Eliminare tutti gli scenari salvati?',
+    resetConfirmTitle: 'Ripristinare i valori predefiniti?',
+    clearConfirmBody: 'Tutti gli scenari salvati localmente verranno rimossi definitivamente.',
+    resetConfirmBody: 'Tutte le impostazioni attuali verranno ripristinate ai valori predefiniti tedeschi.',
+    delete: 'Elimina',
+    reset: 'Ripristina',
+    errorTitle: 'Errore',
+    assumptions: (
+      <>
+        <li>Il confronto del patrimonio presuppone lo stesso reddito in entrambi i rami; l’intera differenza di costo mensile tra comprare e affittare viene investita (o prelevata) nel ramo dell’affitto.</li>
+        <li>Le imposte sull’investimento modellano l’Abgeltungsteuer con Teilfreistellung e Sparerpauschbetrag al prelievo/liquidazione; la Vorabpauschale viene prelevata annualmente (disattivabile).</li>
+        <li>Le plusvalenze dell’immobile adibito ad abitazione principale sono esenti dopo i 10 anni del §23 EStG (disattivabile).</li>
+        <li>Nessun effetto dell’imposta sul reddito (p. es. nessuna ammortizzazione, nessuna deducibilità fiscale — solo autouso).</li>
+        <li>I dettagli di ogni ipotesi sono nei tooltip dei parametri del modulo.</li>
       </>
     ),
   },

@@ -20,14 +20,14 @@ export interface Preset {
 }
 
 /** Localized display name (fallback: canonical `name`). */
-export function presetName(p: Preset, lang: 'de' | 'en' | 'es'): string {
+export function presetName(p: Preset, lang: 'de' | 'en' | 'es' | 'it'): string {
   if (lang === 'de') return p.nameDe ?? p.name;
   if (lang === 'es') return p.nameEs ?? p.name;
   return p.name;
 }
 
 /** Localized display description (fallback: canonical `description`). */
-export function presetDescription(p: Preset, lang: 'de' | 'en' | 'es'): string {
+export function presetDescription(p: Preset, lang: 'de' | 'en' | 'es' | 'it'): string {
   if (lang === 'de') return p.descriptionDe ?? p.description;
   if (lang === 'es') return p.descriptionEs ?? p.description;
   return p.description;

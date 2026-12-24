@@ -382,7 +382,7 @@ export default function App(): JSX.Element {
             <SegmentedControl
               fullWidth
               size="xs"
-              aria-label={lang === 'de' ? 'Detailgrad wählen' : lang === 'es' ? 'Elegir nivel de detalle' : 'Choose detail level'}
+              aria-label={lang === 'de' ? 'Detailgrad wählen' : lang === 'es' ? 'Elegir nivel de detalle' : lang === 'it' ? 'Scegli livello di dettaglio' : 'Choose detail level'}
               value={currentProfile(state)}
               onChange={(k) => handleParamChange(applyFeatureProfile(state, k as ProfileKey))}
               data={[
@@ -391,7 +391,7 @@ export default function App(): JSX.Element {
                   label: `${p.icon} ${lang === 'de' ? p.labelDe : p.label}`,
                 })),
                 ...(currentProfile(state) === 'custom'
-                  ? [{ value: 'custom' as const, disabled: true, label: lang === 'de' ? '✳️ Individuell' : lang === 'es' ? '✳️ Personalizado' : '✳️ Custom' }]
+                  ? [{ value: 'custom' as const, disabled: true, label: lang === 'de' ? '✳️ Individuell' : lang === 'es' || lang === 'it' ? '✳️ Personalizzato' : '✳️ Custom' }]
                   : []),
               ]}
             />

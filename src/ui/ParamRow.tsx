@@ -53,11 +53,11 @@ export function unitOf(kind: string, lang: Lang): string {
     case 'eur':
       return '€';
     case 'mrate':
-      return lang === 'de' ? '€/Mon.' : lang === 'es' ? '€/mes' : '€/mo';
+      return lang === 'de' ? '€/Mon.' : lang === 'es' ? '€/mes' : lang === 'it' ? '€/mese' : '€/mo';
     case 'pct':
       return '% p. a.';
     case 'count':
-      return lang === 'de' ? 'J.' : lang === 'es' ? 'años' : 'yrs';
+      return lang === 'de' ? 'J.' : lang === 'es' ? 'años' : lang === 'it' ? 'anni' : 'yrs';
     case 'ratio':
       return 'ρ';
     default:

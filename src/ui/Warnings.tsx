@@ -6,7 +6,7 @@ export interface PaymentWarning { interestOnly: number; mp: number }
 export interface RenterDepletedWarning { year: number }
 
 interface Props {
-  lang: 'de' | 'en' | 'es';
+  lang: 'de' | 'en' | 'es' | 'it';
   freedCashOn: boolean;
   sonderWarning: SonderWarning | null;
   paymentWarning: PaymentWarning | null;
@@ -64,6 +64,23 @@ const STR = {
     paymentTail: '/mes — la hipoteca nunca se amortizaría (y el banco no la concedería). Sube la cuota o el capital propio.',
     depletedTitle: (y: number) => `A partir del año ${y} se agotan los ahorros invertidos del inquilino.`,
     depletedTail: 'El modelo asume entonces otros ingresos que cubren la diferencia de alquiler — valora las cifras del alquiler a partir de ese punto con cautela.',
+  },
+  it: {
+    freedTitle: 'Investire il risparmio durante l’affitto',
+    freedOff: 'è disattivato.',
+    freedBody: 'Il ramo dell’affitto non investe più il denaro risparmiato rispetto all’acquisto — i risultati risulteranno fortemente distorti a favore dell’acquisto.',
+    sonderTitle: 'Ammortamento anticipato sopra il limite contrattuale consueto.',
+    youSet: 'Hai impostato',
+    perYear: 'anno',
+    sonderCap: (capPct: number) => `ma la tua clausola di ammortamento anticipato permette al massimo ${capPct} % del mutuo originario ≈`,
+    sonderTail: 'Importi sopra il limite difficilmente verranno concessi dalla banca.',
+    paymentTitle: 'La rata mensile non copre gli interessi iniziali.',
+    interestAlone: 'Con il tuo mutuo attuale, i soli interessi sono ≈',
+    perMonth: '/mese',
+    butYouSet: 'ma hai impostato',
+    paymentTail: '/mese — il mutuo non si ammortizzerebbe mai (e la banca non lo concederebbe). Aumenta la rata o il capitale proprio.',
+    depletedTitle: (y: number) => `A partire dall’anno ${y} i risparmi investiti dell’inquilino si esauriscono.`,
+    depletedTail: 'Il modello assume poi altri redditi che coprono la differenza d’affitto — valuta con cautela le cifre dell’affitto oltre quel punto.',
   },
 } as const;
 

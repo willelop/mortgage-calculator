@@ -49,6 +49,17 @@ export const WIZARD_STR: Record<Lang, {
     expertHint: 'En modo Experto (🧩 Todos los detalles) introduces todo en el formulario completo.',
     expertButton: 'Abrir el formulario completo →',
   },
+  it: {
+    open: 'Procedura guidata',
+    title: '🧭 Procedura guidata — il tuo risultato passo per passo',
+    next: 'Avanti →',
+    back: '← Indietro',
+    finish: '▶ Esegui — mostra il risultato',
+    reviewHint: 'Un ultimo sguardo ai valori chiave — poi il calcolatore esegue il tuo scenario.',
+    summaryLabel: 'Riepilogo',
+    expertHint: 'In modalità Esperto (🧩 Tutti i dettagli) inserisci tutto nel modulo completo a schede.',
+    expertButton: 'Apri il modulo completo →',
+  },
 };
 
 const SUMMARY_KEYS = ['property_price', 'equity', 'fixed_rate', 'rent_cold', 'expected_return_stocks', 'horizon_years'];

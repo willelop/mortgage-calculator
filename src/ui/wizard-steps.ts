@@ -55,4 +55,12 @@ export const WIZARD_STEP_LABELS: Record<Lang, Record<string, string>> = {
     investing: 'Inversión',
     review: 'Revisar y ejecutar',
   },
+  it: {
+    property: 'Immobile',
+    purchase: 'Costi di acquisto',
+    financing: 'Finanziamento',
+    renting: 'Affitto',
+    investing: 'Investimento',
+    review: 'Verifica ed esegui',
+  },
 };

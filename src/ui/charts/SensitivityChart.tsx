@@ -18,7 +18,7 @@ function sensRowLabel(r: SensitivityRow, lang: Lang): string {
   const def = PARAM_MAP[r.key];
   const base = def ? labelOf(def, lang) : r.label;
   const suffix =
-    lang === 'de' ? '(an → aus)' : lang === 'es' ? '(sí → no)' : '(on → off)';
+    lang === 'de' ? '(an → aus)' : lang === 'es' || lang === 'it' ? '(sí → no)' : '(on → off)';
   return r.kind === 'switch' ? `${base} ${suffix}` : base;
 }
 

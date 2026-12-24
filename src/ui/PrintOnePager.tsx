@@ -4,7 +4,7 @@ import { SensitivityResult } from '../engine/sensitivity';
 import { fmtEur, fmtSignedEur, fmtPct } from '../format';
 import { Lang, useLang } from '../i18n';
 
-const LOCALE: Record<Lang, string> = { de: 'de-DE', en: 'en-GB', es: 'es-ES' };
+const LOCALE: Record<Lang, string> = { de: 'de-DE', en: 'en-GB', es: 'es-ES', it: 'it-IT' };
 
 interface Props {
   nominal: ScenarioResult;
@@ -75,6 +75,27 @@ const STR = {
     parameter: 'Parámetro',
     swing: 'Oscilación del resultado',
     foot: 'Creado con la calculadora buy-vs-rent (código abierto). Todos los valores son supuestos del modelo, no asesoramiento.',
+  },
+  it: {
+    title: 'Scheda decisionale — comprare o affittare?',
+    asOf: 'Al',
+    nominalNote: 'scenario nominale, € attuali',
+    inflation: 'inflazione',
+    metric: 'Indicatore',
+    value: 'Valore',
+    nwBuy: 'Patrimonio netto — comprare (fine orizzonte)',
+    nwRent: 'Patrimonio netto — affittare (fine orizzonte)',
+    diff: 'Differenza (comprare − affittare)',
+    breakEven: 'Anno di pareggio',
+    notWithin: 'fuori dall’orizzonte',
+    monthly: 'Rata mensile alla banca',
+    totalInterest: 'Interessi totali del mutuo',
+    transactionCosts: 'Costi di compravendita (una tantum)',
+    restschuld: (year: number) => `Debito residuo dopo il tasso fisso (anno ${year})`,
+    levers: 'Le tre leve più importanti',
+    parameter: 'Parametro',
+    swing: 'Oscillazione del risultato',
+    foot: 'Creato con il calcolatore buy-vs-rent (open source). Tutti i valori sono ipotesi del modello, non una consulenza.',
   },
 } as const;
 

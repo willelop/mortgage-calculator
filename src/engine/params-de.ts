@@ -8,6 +8,7 @@
  */
 
 import { ES_LABELS, selectOptionLabelEs } from './params-es';
+import { IT_LABELS, selectOptionLabelIt } from './params-it';
 
 const GROUP_LABELS_DE: Record<string, string> = {
   global: 'Global',
@@ -327,8 +328,8 @@ export function formGroupLabelDe(k: string): string | undefined {
   return FORM_GROUP_LABELS_DE[k];
 }
 
-/** Localized label (German/Spanish when available, English otherwise). */
-export function labelOf(d: { key?: string; label: string; labelDe?: string }, lang: 'de' | 'en' | 'es'): string {
+/** Localized label (German/Spanish/Italian when available, English otherwise). */
+export function labelOf(d: { key?: string; label: string; labelDe?: string }, lang: 'de' | 'en' | 'es' | 'it'): string {
   if (lang === 'de') {
     if (d.labelDe) return d.labelDe;
     return (d.key && DE_LABELS[d.key]?.label) || d.label;
@@ -336,11 +337,14 @@ export function labelOf(d: { key?: string; label: string; labelDe?: string }, la
   if (lang === 'es') {
     return (d.key && ES_LABELS[d.key]?.label) || d.label;
   }
+  if (lang === 'it') {
+    return (d.key && IT_LABELS[d.key]?.label) || d.label;
+  }
   return d.label;
 }
 
 /** Localized help text (falls back to the English `help`, '' if neither exists). */
-export function helpOf(def: { key: string; help?: string }, lang: 'de' | 'en' | 'es'): string {
+export function helpOf(def: { key: string; help?: string }, lang: 'de' | 'en' | 'es' | 'it'): string {
   if (lang === 'de') {
     const de = DE_LABELS[def.key]?.help;
     if (de) return de;
@@ -349,11 +353,15 @@ export function helpOf(def: { key: string; help?: string }, lang: 'de' | 'en' | 
     const es = ES_LABELS[def.key]?.help;
     if (es) return es;
   }
+  if (lang === 'it') {
+    const it = IT_LABELS[def.key]?.help;
+    if (it) return it;
+  }
   return def.help ?? '';
 }
 
 /** Localized label of a select option. */
-export function selectOptionLabel(key: string, o: { label: string; labelDe?: string; value: number }, lang: 'de' | 'en' | 'es'): string {
+export function selectOptionLabel(key: string, o: { label: string; labelDe?: string; value: number }, lang: 'de' | 'en' | 'es' | 'it'): string {
   if (lang === 'de') {
     const de = o.labelDe ?? SELECT_OPTION_DE[`${key}:${o.value}`];
     if (de) return de;
@@ -361,6 +369,10 @@ export function selectOptionLabel(key: string, o: { label: string; labelDe?: str
   if (lang === 'es') {
     const es = selectOptionLabelEs(key, o);
     if (es) return es;
+  }
+  if (lang === 'it') {
+    const it = selectOptionLabelIt(key, o);
+    if (it) return it;
   }
   return o.label;
 }

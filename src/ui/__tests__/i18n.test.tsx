@@ -72,6 +72,18 @@ describe('language dropdown', () => {
     fireEvent.change(screen.getByLabelText(/Sprache wählen/), { target: { value: 'en' } });
     expect(document.documentElement.lang).toBe('en');
     expect(screen.getAllByText(/Property price/).length).toBeGreaterThan(0);
+
+    // en → it
+    fireEvent.change(screen.getByLabelText(/Choose language/), { target: { value: 'it' } });
+    expect(document.documentElement.lang).toBe('it');
+    expect(localStorage.getItem('buyvsrent.lang')).toBe('it');
+    expect(screen.getAllByText('Prezzo di acquisto').length).toBeGreaterThan(0);
+    expect(screen.queryAllByText(/Property price/).length).toBe(0);
+
+    // tabs localized too
+    expect(screen.getAllByText(/Immobile e costi/).length).toBeGreaterThan(0);
+
+    setLang('en');
     localStorage.removeItem('buyvsrent.lang');
   });
 

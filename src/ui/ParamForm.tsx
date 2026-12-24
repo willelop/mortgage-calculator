@@ -38,6 +38,14 @@ const T: Record<Lang, { sectionsAria: string; tabHint: React.ReactNode; mcSummar
     ),
     mcSummary: (n, total) => `Aleatoriedad: ${n} de ${total} parámetros enrolados`,
   },
+  it: {
+    sectionsAria: 'Sezioni dei parametri',
+    tabHint: (
+      <>Le schede contengono i <strong>valori</strong> — una funzione disattivata appare attenuata, e le funzioni si attivano o disattivano nel menu <strong>⚙️ Opzioni</strong> della barra superiore.
+      La chip <strong>🎲 MC</strong> fa sì che un valore vari casualmente nel Monte Carlo.</>
+    ),
+    mcSummary: (n, total) => `Casualità: ${n} di ${total} parametri enrolati`,
+  },
 };
 
 /** One tab per FORM_GROUPS entry (roadmap 2c); Monte-Carlo enrollment lives

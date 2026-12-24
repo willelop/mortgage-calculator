@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Button, NumberInput } from '@mantine/core';
 
 interface Props {
-  lang: 'de' | 'en' | 'es';
+  lang: 'de' | 'en' | 'es' | 'it';
   running: 'nominal' | 'mc' | null;
   mcRuns: number;
   seed: number;
@@ -67,6 +67,23 @@ const STR = {
     mcSettingsTitle: 'Ajustar ejecuciones y semilla',
     simulating: (pct: string) => `Simulando… ${pct}`,
     cancel: 'Cancelar',
+  },
+  it: {
+    runs: 'Esecuzioni',
+    seed: 'Seed',
+    runsAriaMobile: 'Numero di esecuzioni di Monte Carlo (mobile)',
+    seedAriaMobile: 'Seed casuale (mobile)',
+    enrolled: 'enrolati',
+    running: 'In esecuzione…',
+    run: 'Esegui',
+    mcToggle: '± Casualità (MC)',
+    mcToggleAria: 'Includere la casualità di Monte Carlo all’esecuzione',
+    mcDisabled: 'Includi prima almeno un parametro con 🎲 MC (nel modulo).',
+    advanced: 'Avanzate',
+    mcSettingsAria: 'Impostazioni avanzate di Monte Carlo (esecuzioni e seed)',
+    mcSettingsTitle: 'Regola esecuzioni e seed',
+    simulating: (pct: string) => `Simulazione… ${pct}`,
+    cancel: 'Annulla',
   },
 } as const;
 
